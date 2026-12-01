@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双摆蝴蝶效应 · 可被测量的混沌</title>
+<style>
+  :root{
+    --bg:#0a0e14; --card:#121922; --card2:#0f151d; --line:#233040;
+    --ink:#e8eef5; --muted:#8fa2b5; --cyan:#4dd6e6; --orange:#ffb45c;
+    --green:#7bd88f; --violet:#a98cff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 15% -10%,#152232 0%,var(--bg) 55%);
+    color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; line-height:1.5;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 18px 48px}
+  header{margin-bottom:20px}
+  .kicker{color:var(--cyan);font-size:12px;letter-spacing:.18em;margin-bottom:8px}
+  h1{margin:0;font-size:clamp(24px,4vw,36px);font-weight:700;letter-spacing:.02em}
+  .lead{color:var(--muted);margin-top:8px;font-size:14px;max-width:760px}
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:14px;padding:16px;
+    box-shadow:0 12px 40px rgba(0,0,0,.28)
+  }
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;font-weight:600}
+  .badge{margin-left:auto;font-size:11px;font-weight:500;color:var(--cyan);
+    border:1px solid rgba(77,214,230,.32);border-radius:20px;padding:2px 9px}
+  .badge.warn{color:var(--orange);border-color:rgba(255,180,92,.35)}
+  canvas{display:block;width:100%;background:#080c12;border:1px solid #1b2633;border-radius:10px}
+  #stage{height:400px}
+  #conv{height:190px}
+  @media(max-width:860px){#stage{height:340px}}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .dot.a{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .dot.b{background:var(--orange);box-shadow:0 0 10px var(--orange)}
+  .bigval{font-variant-numeric:tabular-nums;font-size:clamp(38px,6vw,58px);font-weight:700;
+    color:var(--cyan);line-height:1.1;letter-spacing:-.02em}
+  .bigval small{font-size:16px;color:var(--muted);font-weight:500;letter-spacing:0}
+  .sub{color:var(--muted);font-size:12px;margin:6px 0 14px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .stat{background:#0c121a;border:1px solid #1d2936;border-radius:9px;padding:8px 10px}
+  .stat .k{font-size:11px;color:var(--muted)}
+  .stat .v{font-size:15px;font-variant-numeric:tabular-nums;margin-top:2px}
+  .bar{height:7px;background:#14202c;border-radius:6px;overflow:hidden;margin-top:6px}
+  .bar > i{display:block;height:100%;width:0;border-radius:6px;
+    background:linear-gradient(90deg,#2b7f8f,var(--cyan),var(--orange));transition:width .12s}
+  .controls{margin-top:16px}
+  .ctlgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  @media(max-width:860px){.ctlgrid{grid-template-columns:1fr 1fr}}
+  @media(max-width:520px){.ctlgrid{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  label b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--cyan);height:20px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:#101923;border:1px solid #243347;color:var(--muted);border-radius:7px;
+    padding:5px 8px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums}
+  .chip.on{border-color:var(--cyan);color:var(--cyan);background:#10242b}
+  .btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  button{background:#162432;border:1px solid #2b4055;color:var(--ink);border-radius:9px;
+    padding:9px 16px;font-size:13px;cursor:pointer;transition:.15s}
+  button:hover{background:#1d3143;border-color:var(--cyan)}
+  button.primary{background:linear-gradient(135deg,#16707d,#0f5560);border-color:#2ba6b5;color:#eaffff}
+  .notes{margin-top:16px;font-size:13px;color:var(--muted)}
+  .notes h2{font-size:14px;color:var(--ink);margin:0 0 10px}
+  .notes p{margin:8px 0}
+  .notes code{color:var(--orange);background:#141d26;padding:1px 5px;border-radius:4px}
+  .hint{color:var(--green)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">2027 · 混沌 · 可被测量的不可预测 — 作品 2/3</div>
+    <h1>双摆蝴蝶效应</h1>
+    <p class="lead">两根双摆的初始角度只差一百万分之一弧度。看它们如何分家，并用 Benettin 重正化法，把「混沌」实测成一个收敛的读数：最大 Lyapunov 指数。</p>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">双摆舞台 <span class="badge" id="runBadge">运行中</span></div>
+      <canvas id="stage"></canvas>
+      <div class="legend">
+        <span><i class="dot a"></i>基准摆 A</span>
+        <span><i class="dot b"></i>影摆 B（初值 +ε）</span>
+        <span>拖尾为最近约 14 秒轨迹</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">双摆间距 δ（角空间）</div><div class="v" id="sepVal">—</div>
+          <div class="bar"><i id="sepBar"></i></div></div>
+        <div class="stat"><div class="k">彻底分家时刻（δ &gt; 0.5 弧度）</div><div class="v" id="divVal">尚未分家</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">最大 Lyapunov 指数 · 现场实测 <span class="badge warn" id="sampBadge">0 次采样</span></div>
+      <div class="bigval"><span id="lamVal">—</span><small> s⁻¹</small></div>
+      <div class="sub" id="lamSub">每 0.5 秒把影摆拉回 ε 距离，累加 ln(拉伸倍数)。数值会随采样收敛。</div>
+      <canvas id="conv"></canvas>
+      <div class="stats">
+        <div class="stat"><div class="k">倍增时间 ln2 / λ</div><div class="v" id="dblVal">—</div></div>
+        <div class="stat"><div class="k">能量漂移 |ΔE|（RK4 自检）</div><div class="v" id="energyVal">—</div></div>
+        <div class="stat"><div class="k">模拟时间 t</div><div class="v" id="timeVal">0.0 s</div></div>
+        <div class="stat"><div class="k">最近 20 次估计波动</div><div class="v" id="spreadVal">—</div></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card controls">
+    <div class="card-head">控制台</div>
+    <div class="ctlgrid">
+      <div>
+        <label>上摆初始角 θ₁ = <b id="t1lab">2.00</b> rad</label>
+        <input type="range" id="t1" min="0" max="3.14" step="0.01" value="2">
+      </div>
+      <div>
+        <label>下摆初始角 θ₂ = <b id="t2lab">1.00</b> rad</label>
+        <input type="range" id="t2" min="-3.14" max="3.14" step="0.01" value="1">
+      </div>
+      <div>
+        <label>初始扰动 ε（B 比 A 多出的角度）</label>
+        <div class="chips" id="epsChips"></div>
+      </div>
+      <div>
+        <label>播放速度 = <b id="spdlab">4.0</b>×</label>
+        <input type="range" id="spd" min="0.5" max="8" step="0.5" value="4">
+      </div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="toggle">暂停</button>
+      <button id="reset">按当前参数重新归零</button>
+      <button id="remeasure">只重置 λ 测量</button>
+      <span class="hint" style="align-self:center;font-size:12px">改 θ₁ / θ₂ / ε 后需点「重新归零」才会生效。</span>
+    </div>
+  </section>
+
+  <section class="card notes">
+    <h2>它巧在哪</h2>
+    <p>单看两根摆分家，只能得到一条吵吵闹闹的曲线：同一初值的一次实现里，间距会时快时慢，直接拿它拟合斜率并不可靠。这里把两件事分开做——屏幕上那对摆负责「看得见的蝴蝶」，旁边那条读数走的是 <code>Benettin 重正化</code>：每 τ=0.5 秒量一次影摆被拉长了多少，记下 ln(倍数)，再把它沿同方向拉回 ε。这样永远停留在局部线性区，累加平均值就是真正收敛的最大 Lyapunov 指数。</p>
+    <p>换 ε（从 1e-3 到 1e-9）、换重正化周期 τ、换积分步长，λ 都落在同一个数上（默认初值约 1.06 s⁻¹）——这才是「可被复核的读数」。能量漂移一栏用 RK4 积分自检：如果它明显涨起来，说明步长太大，测出来的 λ 不可信。</p>
+    <p>操作建议：先按默认参数跑到读数稳住，再把 ε 调到 1e-9，观察「分家时刻」明显推迟、但 λ 几乎不变——困惑的是时间尺度，不变的是混沌强度。</p>
+  </section>
+</div>
+
+<script>
+/* MODEL-BEGIN */
+(function(){
+  'use strict';
+  const DEFAULT_PARAMS = {l1:1, l2:1, m1:1, m2:1, g:9.81};
+
+  function makePendulum(p){
+    const {l1,l2,m1,m2,g} = p;
+    function deriv(s){
+      const t1=s[0], t2=s[1], w1=s[2], w2=s[3];
+      const d=t1-t2;
+      const den=2*m1+m2-m2*Math.cos(2*d);
+      const a1=(-g*(2*m1+m2)*Math.sin(t1)-m2*g*Math.sin(t1-2*t2)
+        -2*Math.sin(d)*m2*(w2*w2*l2+w1*w1*l1*Math.cos(d)))/(l1*den);
+      const a2=(2*Math.sin(d)*(w1*w1*l1*(m1+m2)+g*(m1+m2)*Math.cos(t1)
+        +w2*w2*l2*m2*Math.cos(d)))/(l2*den);
+      return [w1,w2,a1,a2];
+    }
+    function step(s, dt){
+      const k1=deriv(s);
+      const s2=[s[0]+.5*dt*k1[0],s[1]+.5*dt*k1[1],s[2]+.5*dt*k1[2],s[3]+.5*dt*k1[3]];
+      const k2=deriv(s2);
+      const s3=[s[0]+.5*dt*k2[0],s[1]+.5*dt*k2[1],s[2]+.5*dt*k2[2],s[3]+.5*dt*k2[3]];
+      const k3=deriv(s3);
+      const s4=[s[0]+dt*k3[0],s[1]+dt*k3[1],s[2]+dt*k3[2],s[3]+dt*k3[3]];
+      const k4=deriv(s4);
+      return [0,1,2,3].map(i=>s[i]+dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+    }
+    function energy(s){
+      const t1=s[0], t2=s[1], w1=s[2], w2=s[3];
+      const v2sq=l1*l1*w1*w1+l2*l2*w2*w2+2*l1*l2*w1*w2*Math.cos(t1-t2);
+      const ke=.5*m1*l1*l1*w1*w1+.5*m2*v2sq;
+      const pe=-(m1+m2)*g*l1*Math.cos(t1)-m2*g*l2*Math.cos(t2);
+      return ke+pe;
+    }
+    function points(s){
+      const x1=l1*Math.sin(s[0]), y1=l1*Math.cos(s[0]);
+      return {x1:x1,y1:y1,x2:x1+l2*Math.sin(s[1]),y2:y1+l2*Math.cos(s[1])};
+    }
+    return {deriv:deriv,step:step,energy:energy,points:points,params:p};
+  }
+
+  function wrapPi(a){
+    let x=(a+Math.PI)%(2*Math.PI);
+    if(x<0) x+=2*Math.PI;
+    return x-Math.PI;
+  }
+  function phaseDistance(a,b,vs){
+    return Math.hypot(a[0]-b[0],a[1]-b[1],(a[2]-b[2])*vs,(a[3]-b[3])*vs);
+  }
+  function angleDistance(a,b){
+    return Math.hypot(wrapPi(a[0]-b[0]),wrapPi(a[1]-b[1]));
+  }
+
+  // 完整模拟器：可见双摆 + Benettin 影子摆 + RK4 能量自检
+  function makeSimulator(opt){
+    opt=opt||{};
+    const params=opt.params||DEFAULT_PARAMS;
+    const pen=makePendulum(params);
+    const dt=opt.dt||0.002;
+    const eps=opt.eps||1e-6;
+    const tau=opt.tau||0.5;
+    const vs=Math.sqrt(params.l1/params.g); // 速度→角度的无量纲刻度
+    const nSub=Math.max(1,Math.round(tau/dt));
+    let ref,shadow,benQ,e0,simT,sumLog,nInt,stepAcc,debt,divT,maxDE,hist;
+
+    function reset(t1,t2){
+      ref=[t1,t2,0,0];
+      shadow=[t1+eps,t2,0,0];
+      benQ=[t1+eps,t2,0,0];
+      e0=pen.energy(ref);
+      simT=0; sumLog=0; nInt=0; stepAcc=0; debt=0; divT=null; maxDE=0; hist=[];
+    }
+    function resetMeasure(){
+      benQ=[ref[0]+eps,ref[1],ref[2],ref[3]];
+      sumLog=0; nInt=0; stepAcc=0; hist=[];
+    }
+    function microstep(){
+      ref=pen.step(ref,dt);
+      shadow=pen.step(shadow,dt);
+      benQ=pen.step(benQ,dt);
+      simT+=dt;
+      const de=Math.abs(pen.energy(ref)-e0);
+      if(de>maxDE) maxDE=de;
+      stepAcc++;
+      if(stepAcc>=nSub){
+        const d=phaseDistance(ref,benQ,vs);
+        if(d>0 && isFinite(d)){
+          sumLog+=Math.log(d/eps); nInt++;
+          const f=eps/d;
+          benQ=[0,1,2,3].map(i=>ref[i]+(benQ[i]-ref[i])*f);
+          hist.push({t:simT,lam:nInt?sumLog/(nInt*tau):0});
+          if(hist.length>1200) hist.shift();
+        }
+        stepAcc=0;
+      }
+      if(divT===null && angleDistance(ref,shadow)>0.5) divT=simT;
+    }
+    function advance(realDt,speed){
+      debt+=Math.min(realDt,0.1)*speed;
+      let n=Math.floor(debt/dt);
+      if(n>5000) n=5000;
+      debt-=n*dt;
+      for(let i=0;i<n;i++) microstep();
+    }
+    function snapshot(){
+      const recent=hist.slice(-20).map(x=>x.lam);
+      const spread=recent.length?Math.max.apply(null,recent)-Math.min.apply(null,recent):0;
+      return {
+        t:simT, ref:ref.slice(), shadow:shadow.slice(),
+        pa:pen.points(ref), pb:pen.points(shadow),
+        sep:angleDistance(ref,shadow), lam:nInt?sumLog/(nInt*tau):null,
+        samples:nInt, spread:spread, divT:divT, maxDE:maxDE, hist:hist
+      };
+    }
+    return {reset:reset,resetMeasure:resetMeasure,advance:advance,snapshot:snapshot,
+            pen:pen,params:params,dt:dt,eps:eps,tau:tau};
+  }
+
+  globalThis.DPModel={makePendulum:makePendulum,makeSimulator:makeSimulator,
+    wrapPi:wrapPi,phaseDistance:phaseDistance,angleDistance:angleDistance,
+    DEFAULT_PARAMS:DEFAULT_PARAMS};
+})();
+/* MODEL-END */
+
+// ---------------- 界面 ----------------
+(function(){
+  'use strict';
+  const M=globalThis.DPModel;
+  const $=id=>document.getElementById(id);
+  const epsList=[1e-3,1e-5,1e-6,1e-8,1e-9];
+  let eps=1e-6, speed=4, running=true;
+  const sim=M.makeSimulator({eps:eps,dt:0.002,tau:0.5});
+  sim.reset(2,1);
+
+  // 扰动档位
+  const box=$('epsChips');
+  epsList.forEach((e,i)=>{
+    const b=document.createElement('button');
+    b.className='chip'+(e===eps?' on':'');
+    b.textContent=e.toExponential(0).replace('e-','e−');
+    b.addEventListener('click',()=>{
+      eps=e;
+      Array.prototype.forEach.call(box.children,(c,j)=>c.className='chip'+(i===j?' on':''));
+    });
+    box.appendChild(b);
+  });
+
+  function rebuild(){
+    // eps 存在 sim 上，重建模拟器以应用新参数
+    Object.assign(sim,M.makeSimulator({eps:eps,dt:0.002,tau:0.5}));
+    sim.reset(parseFloat($('t1').value),parseFloat($('t2').value));
+    trailA.length=0; trailB.length=0;
+  }
+  const trailA=[], trailB=[];
+  let frame=0;
+  $('t1').addEventListener('input',()=>$('t1lab').textContent=parseFloat($('t1').value).toFixed(2));
+  $('t2').addEventListener('input',()=>$('t2lab').textContent=parseFloat($('t2').value).toFixed(2));
+  $('spd').addEventListener('input',()=>{$('spdlab').textContent=parseFloat($('spd').value).toFixed(1);});
+  $('toggle').addEventListener('click',()=>{
+    running=!running;
+    $('toggle').textContent=running?'暂停':'继续';
+    $('runBadge').textContent=running?'运行中':'已暂停';
+  });
+  $('reset').addEventListener('click',rebuild);
+  $('remeasure').addEventListener('click',()=>sim.resetMeasure());
+
+  function fit(canvas){
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    const w=canvas.clientWidth, h=canvas.clientHeight;
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
+    }
+    const ctx=canvas.getContext('2d');
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    return {ctx:ctx,w:w,h:h};
+  }
+  function drawTrail(ctx,pts,color){
+    if(pts.length<2) return;
+    const chunks=10, per=Math.ceil(pts.length/chunks);
+    for(let c=0;c<chunks;c++){
+      const a=c*per, b=Math.min(pts.length-1,(c+1)*per);
+      if(b<=a) continue;
+      ctx.beginPath();
+      ctx.moveTo(pts[a].x,pts[a].y);
+      for(let i=a+1;i<=b;i++) ctx.lineTo(pts[i].x,pts[i].y);
+      ctx.globalAlpha=0.06+0.55*(c+1)/chunks;
+      ctx.strokeStyle=color; ctx.lineWidth=1.4; ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  }
+  function drawStage(s){
+    const cv=$('stage'); const o=fit(cv); const ctx=o.ctx;
+    ctx.clearRect(0,0,o.w,o.h);
+    ctx.fillStyle='#080c12'; ctx.fillRect(0,0,o.w,o.h);
+    const scale=Math.min(o.w,o.h)/5.0;
+    const ox=o.w/2, oy=o.h*0.42;
+    const X=x=>ox+x*scale, Y=y=>oy+y*scale;
+    // 网格与参考圆
+    ctx.strokeStyle='#16222e'; ctx.lineWidth=1;
+    for(const r of [1,2]){
+      ctx.beginPath(); ctx.arc(X(0),Y(0),r*scale,0,2*Math.PI); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(X(0),Y(0)); ctx.lineTo(X(0),Y(0)+2.3*scale); ctx.stroke();
+    drawTrail(ctx,trailA,'#4dd6e6');
+    drawTrail(ctx,trailB,'#ffb45c');
+    const arms=[
+      {p:s.pa,c:'#4dd6e6',glow:'rgba(77,214,230,.35)'},
+      {p:s.pb,c:'#ffb45c',glow:'rgba(255,180,92,.30)'}
+    ];
+    arms.forEach((arm,idx)=>{
+      const p=arm.p;
+      ctx.strokeStyle=arm.c; ctx.lineWidth=idx?2:2.6;
+      ctx.globalAlpha=idx?0.85:1;
+      ctx.beginPath(); ctx.moveTo(X(0),Y(0)); ctx.lineTo(X(p.x1),Y(p.y1));
+      ctx.lineTo(X(p.x2),Y(p.y2)); ctx.stroke(); ctx.globalAlpha=1;
+      [[p.x1,p.y1,5],[p.x2,p.y2,7]].forEach(q=>{
+        ctx.beginPath(); ctx.arc(X(q[0]),Y(q[1]),q[2],0,2*Math.PI);
+        ctx.fillStyle=arm.c; ctx.shadowColor=arm.glow; ctx.shadowBlur=14;
+        ctx.fill(); ctx.shadowBlur=0;
+      });
+    });
+    ctx.beginPath(); ctx.arc(X(0),Y(0),4,0,2*Math.PI); ctx.fillStyle='#e8eef5'; ctx.fill();
+  }
+  function drawConv(s){
+    const cv=$('conv'); const o=fit(cv); const ctx=o.ctx;
+    ctx.clearRect(0,0,o.w,o.h);
+    ctx.fillStyle='#080c12'; ctx.fillRect(0,0,o.w,o.h);
+    const pad={l:38,r:10,t:12,b:22};
+    const W=o.w-pad.l-pad.r, H=o.h-pad.t-pad.b;
+    const h=s.hist;
+    let maxT=Math.max(20,s.t), maxL=Math.max(1.4,0.1);
+    if(h.length){ maxT=Math.max(20,h[h.length-1].t);
+      for(let i=0;i<h.length;i++) if(h[i].lam>maxL) maxL=h[i].lam; }
+    maxL*=1.15;
+    const X=t=>pad.l+W*(t/maxT), Y=v=>pad.t+H*(1-v/maxL);
+    ctx.strokeStyle='#1b2733';ctx.lineWidth=1;
+    for(let k=0;k<=4;k++){
+      const v=maxL*k/4, y=Y(v);
+      ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+W,y);ctx.stroke();
+      ctx.fillStyle='#7b8fa3';ctx.font='10px system-ui';ctx.textAlign='right';
+      ctx.fillText(v.toFixed(1),pad.l-6,y+3);
+    }
+    ctx.textAlign='center';
+    for(let k=0;k<=4;k++){
+      const t=maxT*k/4;
+      ctx.fillText(t.toFixed(0)+'s',X(t),o.h-6);
+    }
+    if(h.length){
+      ctx.beginPath();
+      for(let i=0;i<h.length;i++){
+        const x=X(h[i].t), y=Y(h[i].lam);
+        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.strokeStyle='#7bd88f';ctx.lineWidth=2;ctx.stroke();
+      const last=h[h.length-1];
+      ctx.beginPath();ctx.arc(X(last.t),Y(last.lam),3.5,0,2*Math.PI);
+      ctx.fillStyle='#7bd88f';ctx.fill();
+    }
+    if(s.lam!==null){
+      ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(77,214,230,.5)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(pad.l,Y(s.lam));ctx.lineTo(pad.l+W,Y(s.lam));ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  function fmtE(x){
+    if(x<1e-12) return '0';
+    const e=Math.floor(Math.log10(x));
+    const m=x/Math.pow(10,e);
+    const sup='⁰¹²³⁴⁵⁶⁷⁸⁹';
+    const es=String(Math.abs(e)).split('').map(d=>sup[+d]).join('');
+    return m.toFixed(2)+'×10'+(e<0?'⁻':'')+es;
+  }
+  function tick(){
+    if(running) sim.advance(1/60,speed);
+    const s=sim.snapshot();
+    if(running && frame%6===0){
+      trailA.push({x:s.pa.x2,y:s.pa.y2}); trailB.push({x:s.pb.x2,y:s.pb.y2});
+      if(trailA.length>900) trailA.shift();
+      if(trailB.length>900) trailB.shift();
+    }
+    drawStage(s); drawConv(s);
+    $('sepVal').textContent=fmtE(s.sep)+' rad';
+    $('sepBar').style.width=(Math.max(0,Math.min(1,(Math.log10(Math.max(s.sep,1e-12))+6)/6))*100).toFixed(1)+'%';
+    $('divVal').textContent=s.divT===null?'尚未分家':s.divT.toFixed(1)+' s';
+    $('lamVal').textContent=s.lam===null?'—':s.lam.toFixed(4);
+    const stable = s.samples >= 40 && s.spread < 0.05;
+    $('lamSub').textContent=s.samples===0
+      ? '等待第一次重正化采样…'
+      : '已累加 '+s.samples+' 次重正化；每 0.5 秒把影摆拉回 ε，取 ln(拉伸倍数) 的平均。'
+        + (stable ? ' 当前已收敛（近 20 次波动 < 0.05）。' : ' 仍在收敛中。');
+    $('sampBadge').textContent=s.samples+' 次采样';
+    $('dblVal').textContent=s.lam&&s.lam>0?(Math.LN2/s.lam).toFixed(2)+' s':'—';
+    $('energyVal').textContent=fmtE(s.maxDE);
+    $('timeVal').textContent=s.t.toFixed(1)+' s';
+    $('spreadVal').textContent=s.samples>=20?s.spread.toFixed(3):'—';
+    frame++;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

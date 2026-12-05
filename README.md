@@ -4,7 +4,7 @@
 
 ## 约定
 - 每个项目一个独立文件夹（kebab-case 命名），内含自包含 `index.html`，双击即可离线打开运行。
-- 纯 HTML/CSS/JS，零外部依赖、零 CDN、零网络请求——保证离线可用、便于展示。
+- 纯 HTML/CSS/JS，零第三方库、零网络请求——保证离线可用、便于展示。
 - 只解决一件小事；UI 干净现代、深色友好、响应式、可展示级。
 - 可附 `README.md` 说明玩法。
 - 不引入构建步骤（无 npm / 打包），打开即用。
@@ -41,6 +41,7 @@
 | OFC 地震 · 自组织临界 | [ofc-earthquake](ofc-earthquake/) | 二维 OFC 弹簧-块体模型：滑动清零规则长出局域级联，古腾堡-里特 b 值与加载速率无关，能量账目闭合 |
 | 混沌之门 · 倍周期分岔 | [logistic-bifurcation](logistic-bifurcation/) | 分岔图 + 蛛网 + 李雅普诺夫指数；倍周期点现场求解，δ 实测逼近 4.6692，r∞ 可外推 |
 | 双摆蝴蝶效应 | [double-pendulum](double-pendulum/) | 可见双摆分家 + 不可见影子摆 Benettin 重正化，现场实测最大 Lyapunov 指数（换 ε/τ/dt 不变） |
+| 洛伦兹吸引子 · 分形维数 | [lorenz-attractor](lorenz-attractor/) | Benettin + QR 完整 Lyapunov 谱，Kaplan-Yorke D≈2.062（λ₁≈0.9056，λ₃≈−14.5723），指数和=散度，ρ=0.5 逆向检查 |
 
 ---
 生成与维护：Hermes 夜间定时任务（每天 21:00 / 00:00 / 04:00 各开发一件）。

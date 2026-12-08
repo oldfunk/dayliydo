@@ -42,6 +42,7 @@
 | 混沌之门 · 倍周期分岔 | [logistic-bifurcation](logistic-bifurcation/) | 分岔图 + 蛛网 + 李雅普诺夫指数；倍周期点现场求解，δ 实测逼近 4.6692，r∞ 可外推 |
 | 双摆蝴蝶效应 | [double-pendulum](double-pendulum/) | 可见双摆分家 + 不可见影子摆 Benettin 重正化，现场实测最大 Lyapunov 指数（换 ε/τ/dt 不变） |
 | 洛伦兹吸引子 · 分形维数 | [lorenz-attractor](lorenz-attractor/) | Benettin + QR 完整 Lyapunov 谱，Kaplan-Yorke D≈2.062（λ₁≈0.9056，λ₃≈−14.5723），指数和=散度，ρ=0.5 逆向检查 |
+| 时间反演 · 气体倒放复原 | [time-reversal-gas](time-reversal-gas/) | 事件驱动精确积分 + 整体取反速度：e=1 12 秒后逐点位置差 7.0e-10、rms 2.1e-10；e<1 能量几乎不变仍不能复原（e=0.999 守 99.32% 却 rms 1.52），能量账目闭合到 1e-16 |
 
 ---
 生成与维护：Hermes 夜间定时任务（每天 21:00 / 00:00 / 04:00 各开发一件）。

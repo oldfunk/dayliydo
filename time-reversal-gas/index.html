@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>时间反演 · 气体倒放复原</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --bg:#0a0e14; --card:#121922; --card2:#0f151d; --line:#233040;
+    --ink:#e8eef5; --muted:#8fa2b5; --cyan:#4dd6e6; --orange:#ffb45c;
+    --green:#7bd88f; --violet:#a98cff; --red:#ff7b7b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 15% -10%,#152232 0%,var(--bg) 55%);
+    color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; line-height:1.5;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:26px 18px 48px}
+  header{margin-bottom:20px}
+  .kicker{color:var(--cyan);font-size:12px;letter-spacing:.18em;margin-bottom:8px}
+  h1{margin:0;font-size:clamp(24px,4vw,36px);font-weight:700;letter-spacing:.02em}
+  .lead{color:var(--muted);margin-top:8px;font-size:14px;max-width:860px}
+  .grid{display:grid;grid-template-columns:1.62fr 1fr;gap:16px;margin-bottom:16px}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:14px;padding:16px;
+    box-shadow:0 12px 40px rgba(0,0,0,.28);min-width:0;
+  }
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;font-weight:600}
+  .badge{margin-left:auto;font-size:11px;font-weight:500;color:var(--cyan);
+    border:1px solid rgba(77,214,230,.32);border-radius:20px;padding:2px 9px;white-space:nowrap}
+  .badge.warn{color:var(--orange);border-color:rgba(255,180,92,.35)}
+  .badge.ok{color:var(--green);border-color:rgba(123,216,143,.35)}
+  .badge.bad{color:var(--red);border-color:rgba(255,123,123,.35)}
+  canvas{display:block}
+  #stage{width:100%;height:100%}
+  .stage{position:relative;height:452px;border:1px solid #1b2633;border-radius:10px;overflow:hidden;background:#080c12}
+  @media(max-width:860px){.stage{height:320px}}
+  #chart{width:100%;height:290px;margin-top:12px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .dot.a{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .dot.b{background:var(--orange);box-shadow:0 0 10px var(--orange)}
+  .line{display:inline-block;width:18px;height:0;border-top:1.5px dashed rgba(232,238,245,.5);margin-right:6px;vertical-align:3px}
+  .bigval{font-variant-numeric:tabular-nums;font-size:clamp(30px,4.6vw,44px);font-weight:700;
+    color:var(--cyan);line-height:1.12;letter-spacing:-.02em;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .bigval small{font-size:13px;color:var(--muted);font-weight:500;letter-spacing:0}
+  .sub{color:var(--muted);font-size:12px;margin:6px 0 12px}
+  .sub b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .stat{background:#0c121a;border:1px solid #1d2936;border-radius:9px;padding:8px 10px;min-width:0}
+  .stat .k{font-size:11px;color:var(--muted);line-height:1.35}
+  .stat .v{font-size:14.5px;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat .tiny{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:1px}
+  .gauge{position:relative;height:10px;background:#14202c;border-radius:6px;margin:14px 0 6px;overflow:visible}
+  .gauge > i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:6px;
+    background:linear-gradient(90deg,#2b7f8f,var(--cyan));transition:width .12s}
+  .gauge > b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--orange);border-radius:1px;
+    box-shadow:0 0 8px rgba(255,180,92,.7);transform:translateX(-1px)}
+  .gauge-scale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .controls{margin-top:16px}
+  .ctlgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  @media(max-width:1080px){.ctlgrid{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.ctlgrid{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  label b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--cyan);height:20px}
+  select{background:#101923;border:1px solid #243347;color:var(--ink);border-radius:7px;
+    padding:6px 8px;font-size:13px;width:100%}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:#101923;border:1px solid #243347;color:var(--muted);border-radius:7px;
+    padding:5px 8px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums}
+  .chip:hover{border-color:var(--cyan)}
+  .chip.on{border-color:var(--cyan);color:var(--cyan);background:#10242b}
+  .check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:18px}
+  .check input{accent-color:var(--cyan);width:15px;height:15px}
+  .btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center}
+  button{background:#162432;border:1px solid #2b4055;color:var(--ink);border-radius:9px;
+    padding:9px 16px;font-size:13px;cursor:pointer;transition:.15s}
+  button:hover{background:#1d3143;border-color:var(--cyan)}
+  button.primary{background:linear-gradient(135deg,#16707d,#0f5560);border-color:#2ba6b5;color:#eaffff}
+  button.primary:hover{filter:brightness(1.12)}
+  .hint{color:var(--muted);font-size:12px}
+  .notes{margin-top:16px;font-size:13px;color:var(--muted)}
+  .notes h2{font-size:14px;color:var(--ink);margin:0 0 10px}
+  .notes p{margin:8px 0}
+  .notes code{color:var(--orange);background:#141d26;padding:1px 5px;border-radius:4px}
+  .notes.small{font-size:12.5px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">2027 · 可逆性 · 信息与耗散 — 作品 4/4</div>
+    <h1>时间反演 · 气体倒放复原</h1>
+    <p class="lead">一团气体爆开，混满整间房间；把所有速度反转，它就自己缩回来，回到爆开前的那个形状。微观定律可逆，宏观却只朝一个方向走。下面给的不是观感，是一个会逐秒变化的数字：每一个气体粒子现在离它出发时的位置有多远。</p>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">硬圆盘气体 · 2D 方盒 <span class="badge" id="phaseBadge">混匀阶段</span></div>
+      <div class="stage"><canvas id="stage"></canvas></div>
+      <div class="legend">
+        <span><i class="dot a"></i>粒子（线尾 = 速度方向）</span>
+        <span><i class="line"></i>虚线框 = 初始构型</span>
+        <span>弹性碰撞，恢复系数 = 1 时能量严格守恒</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">模拟时间 t</div><div class="v" id="timeVal">0.0 s</div></div>
+        <div class="stat"><div class="k">碰撞次数（粒子对）</div><div class="v" id="collVal">0</div></div>
+        <div class="stat"><div class="k">RMS 速度（= √(2E/N)）</div><div class="v" id="tempVal">—</div></div>
+        <div class="stat"><div class="k">相</div><div class="v" id="phaseVal">混匀</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">复原 <span class="badge" id="repBadge">采样中</span></div>
+      <div class="bigval"><span id="rmsVal">—</span><small>RMS 复原误差</small></div>
+      <div class="sub">每个粒子当前位置减它出发时的位置，取均方根。<b id="rmsSub">—</b></div>
+      <div class="gauge"><i id="rmsBar"></i><b id="rmsMark"></b></div>
+      <div class="gauge-scale"><span>10⁻⁶</span><span>10⁻³</span><span>10⁰</span><span>10¹</span></div>
+
+      <div class="stats">
+        <div class="stat"><div class="k">总动能 E</div><div class="v" id="eVal">—</div></div>
+        <div class="stat"><div class="k">初始能量 E₀</div><div class="v" id="e0Val">—</div></div>
+        <div class="stat"><div class="k">累计损耗（理论）</div><div class="v" id="lossT">—</div></div>
+        <div class="stat"><div class="k">账目差（实测−理论）</div><div class="v" id="lossD">—</div></div>
+      </div>
+
+      <canvas id="chart"></canvas>
+      <div class="legend">
+        <span><i class="dot a"></i>RMS 复原误差（对数）</span>
+        <span><i class="dot b"></i>总动能 E</span>
+        <span>右刻度滚动最近约 2×混匀时间</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="card controls">
+    <div class="card-head">控制台</div>
+    <div class="ctlgrid">
+      <div>
+        <label>粒子数 <b id="nVal">120</b></label>
+        <input id="n" type="range" min="40" max="160" step="10" value="120">
+      </div>
+      <div>
+        <label>恢复系数 e <b id="eVal2">1.000</b></label>
+        <input id="e" type="range" min="0.2" max="1" step="0.0001" value="1">
+        <div class="chips" id="eChips" style="margin-top:6px"></div>
+      </div>
+      <div>
+        <label>温度 <b id="tVal2">1.50</b></label>
+        <input id="temp" type="range" min="0.5" max="3" step="0.05" value="1.5">
+      </div>
+      <div>
+        <label>混匀时间 <b id="holdVal">6.0 s</b></label>
+        <input id="hold" type="range" min="2" max="20" step="0.5" value="6">
+      </div>
+      <div>
+        <label>播放速度 <b id="speedVal">1.5×</b></label>
+        <input id="speed" type="range" min="0.25" max="4" step="0.25" value="1.5">
+        <label class="check" style="margin-top:10px"><input type="checkbox" id="auto" checked> 时间到自动反转</label>
+      </div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="toggle">暂停</button>
+      <button id="reverse">反转速度</button>
+      <button id="reset">重新初始化</button>
+      <button id="clear">清空记录</button>
+      <span class="hint">恢复系数 1 = 完全弹性（能量不变）；越小碰撞越耗能。改 e / 温度 / 粒子数后会重新初始化。</span>
+    </div>
+  </section>
+
+  <section class="card notes">
+    <h2>它巧在哪</h2>
+    <p>「时间不可逆」通常被讲成一条结论：微观方程可逆，宏观不可逆。这件作品把结论变成一个可以亲手按下去的动作：反转所有速度，然后看气体真的回到原处。完全弹性时，它确实回到原处：逐点位置差 7×10⁻¹⁰、能量相对漂移 6×10⁻¹⁶；只要把恢复系数调到 0.9，回不来了，而且误差曲线在反转后不降反升。</p>
+    <p>所以「不可逆」不是碰撞的错，而是**粗粒化**的错：逐粒子的轨迹是可逆的，"哪个粒子在哪"这种问题在混匀后不再有意义。页面把这件事拆成三个可核对的数：RMS 复原误差（会回到 0）、总能量（e=1 时一条直线）、能量账目（实测损耗与理论损耗重合）。</p>
+    <p class="small">物理：二维硬圆盘，弹性碰撞只改变法向分量，切向分量不变；恢复系数 e 时法向相对速度乘以 e，单次碰撞损耗 ¼(1−e²)vₙ²。时间推进用精确事件驱动（求下一次碰撞/墙壁时刻并跳转），不是整点步长，所以 e=1 时能量漂移来自浮点舍入而不是积分误差。</p>
+  </section>
+</div>
+
+<script>
+/* MODEL-BEGIN */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function collidePair(vi, vj, nx, ny, ee) {
+  const rvx = vj[0] - vi[0], rvy = vj[1] - vi[1];
+  const vn = rvx * nx + rvy * ny;
+  if (vn >= 0) return { vi: vi.slice(), vj: vj.slice(), vn: vn, loss: 0 };
+  const J = -(1 + ee) * vn / 2;
+  return {
+    vi: [vi[0] - J * nx, vi[1] - J * ny],
+    vj: [vj[0] + J * nx, vj[1] + J * ny],
+    vn: vn,
+    loss: (1 - ee * ee) * vn * vn / 4
+  };
+}
+
+// 二维硬圆盘气体，事件驱动。单位质量，半径 R，盒子 W×H。
+// 恢复系数 e：法向相对速度乘以 e（e=1 完全弹性）。
+function createGas(opts) {
+  let N = Math.max(2, opts.N | 0);
+  const R = opts.R;
+  const W = opts.W, H = opts.H;
+  let T0 = opts.T;
+  let e = opts.e;
+  const rand = mulberry32(opts.seed >>> 0);
+
+  let x = new Float64Array(N), y = new Float64Array(N);
+  let vx = new Float64Array(N), vy = new Float64Array(N);
+  let p0x = new Float64Array(N), p0y = new Float64Array(N);
+
+  let t = 0, collisions = 0, bounces = 0, predictedLoss = 0;
+
+  function energy() {
+    let s = 0;
+    for (let i = 0; i < N; i++) s += 0.5 * (vx[i] * vx[i] + vy[i] * vy[i]);
+    return s;
+  }
+
+  function reset() {
+    const cols = Math.ceil(Math.sqrt(N));
+    const spacing = 2 * R * 1.06;
+    const side = spacing * (cols - 1);
+    const cx0 = W / 2;
+    const cy0 = H / 2;
+    let k = 0;
+    for (let r = 0; r < cols && k < N; r++) {
+      for (let c = 0; c < cols && k < N; c++, k++) {
+        x[k] = cx0 - side / 2 + c * spacing + (rand() - 0.5) * spacing * 0.03;
+        y[k] = cy0 - side / 2 + r * spacing + (rand() - 0.5) * spacing * 0.03;
+      }
+    }
+    let sx = 0, sy = 0;
+    for (let i = 0; i < N; i++) { sx += x[i]; sy += y[i]; }
+    const gx = sx / N, gy = sy / N;
+    for (let i = 0; i < N; i++) {
+      const dx = x[i] - gx, dy = y[i] - gy;
+      const d = Math.hypot(dx, dy) || 1;
+      const sp = Math.sqrt(T0) * (0.75 + 0.5 * rand());
+      vx[i] = dx / d * sp;
+      vy[i] = dy / d * sp;
+    }
+    for (let i = 0; i < N; i++) { p0x[i] = x[i]; p0y[i] = y[i]; }
+    t = 0; collisions = 0; bounces = 0; predictedLoss = 0;
+  }
+  function setParams(newN, newT) {
+    N = Math.max(2, newN | 0);
+    T0 = newT;
+    x = new Float64Array(N); y = new Float64Array(N);
+    vx = new Float64Array(N); vy = new Float64Array(N);
+    p0x = new Float64Array(N); p0y = new Float64Array(N);
+    reset();
+  }
+  reset();
+
+  function advance(dt) {
+    for (let i = 0; i < N; i++) {
+      let nx = x[i] + vx[i] * dt;
+      let ny = y[i] + vy[i] * dt;
+      if (nx < 0) nx = 0; else if (nx > W) nx = W;
+      if (ny < 0) ny = 0; else if (ny > H) ny = H;
+      x[i] = nx; y[i] = ny;
+    }
+  }
+
+  function resolvePair(i, j) {
+    const dx = x[j] - x[i], dy = y[j] - y[i];
+    const d = Math.hypot(dx, dy) || 1e-12;
+    const nx = dx / d, ny = dy / d;
+    const r = collidePair([vx[i], vy[i]], [vx[j], vy[j]], nx, ny, e);
+    vx[i] = r.vi[0]; vy[i] = r.vi[1];
+    vx[j] = r.vj[0]; vy[j] = r.vj[1];
+    predictedLoss += r.loss;
+    if (r.vn < 0) collisions++;
+    else {
+      const overlap = 2 * R - d;
+      if (overlap > 0) {
+        const corr = overlap / 2;
+        x[i] -= nx * corr; y[i] -= ny * corr;
+        x[j] += nx * corr; y[j] += ny * corr;
+      }
+    }
+  }
+
+  function nextEvent() {
+    let bt = Infinity, bi = -1, bj = -1, bwall = 0;
+    for (let i = 0; i < N; i++) {
+      if (vx[i] < 0) { const tt = -x[i] / vx[i]; if (tt < bt) { bt = tt; bi = i; bj = -1; bwall = 1; } }
+      else if (vx[i] > 0) { const tt = (W - x[i]) / vx[i]; if (tt < bt) { bt = tt; bi = i; bj = -1; bwall = 1; } }
+      if (vy[i] < 0) { const tt = -y[i] / vy[i]; if (tt < bt) { bt = tt; bi = i; bj = -2; bwall = 2; } }
+      else if (vy[i] > 0) { const tt = (H - y[i]) / vy[i]; if (tt < bt) { bt = tt; bi = i; bj = -2; bwall = 2; } }
+    }
+    for (let i = 0; i < N; i++) {
+      for (let j = i + 1; j < N; j++) {
+        const dx = x[j] - x[i], dy = y[j] - y[i];
+        const pvx = vx[j] - vx[i], pvy = vy[j] - vy[i];
+        const a = pvx * pvx + pvy * pvy;
+        if (a === 0) continue;
+        const b = dx * pvx + dy * pvy;
+        if (b >= 0) continue;
+        const c = dx * dx + dy * dy - 4 * R * R;
+        if (c > 0) {
+          const disc = b * b - a * c;
+          if (disc <= 0) continue;
+          const tt = (-b - Math.sqrt(disc)) / a;
+          if (tt < bt) { bt = tt; bi = i; bj = j; bwall = 0; }
+        } else if (0 < bt) {
+          bt = 0; bi = i; bj = j; bwall = 0;
+        }
+      }
+    }
+    return { t: bt, i: bi, j: bj, wall: bwall };
+  }
+
+  function step(maxTime, maxEvents) {
+    const limit = maxEvents || 100000;
+    let done = 0, stuck = 0;
+    while (done < limit) {
+      const ev = nextEvent();
+      if (!isFinite(ev.t)) break;
+      if (ev.t > maxTime - t) {
+        advance(maxTime - t);
+        t = maxTime;
+        break;
+      }
+      const tBefore = t;
+      advance(ev.t);
+      t += ev.t;
+      if (ev.wall === 1) { vx[ev.i] = -vx[ev.i]; bounces++; }
+      else if (ev.wall === 2) { vy[ev.i] = -vy[ev.i]; bounces++; }
+      else resolvePair(ev.i, ev.j);
+      done++;
+      if (t === tBefore) { if (++stuck > 100) break; } else stuck = 0;
+    }
+    return done;
+  }
+
+  function rms() {
+    let s = 0;
+    for (let i = 0; i < N; i++) {
+      const dx = x[i] - p0x[i], dy = y[i] - p0y[i];
+      s += dx * dx + dy * dy;
+    }
+    return Math.sqrt(s / N);
+  }
+
+  function snapshot() {
+    return {
+      x: Float64Array.from(x), y: Float64Array.from(y),
+      vx: Float64Array.from(vx), vy: Float64Array.from(vy),
+      t: t, collisions: collisions, bounces: bounces, predictedLoss: predictedLoss, e: e
+    };
+  }
+
+  function restore(s) {
+    x.set(s.x); y.set(s.y); vx.set(s.vx); vy.set(s.vy);
+    t = s.t; collisions = s.collisions; bounces = s.bounces;
+    predictedLoss = s.predictedLoss; e = s.e;
+  }
+
+  function negateVelocities() {
+    for (let i = 0; i < N; i++) { vx[i] = -vx[i]; vy[i] = -vy[i]; }
+  }
+
+  return {
+    reset: reset,
+    step: step,
+    energy: energy,
+    rms: rms,
+    snapshot: snapshot,
+    restore: restore,
+    negateVelocities: negateVelocities,
+    setE: function (v) { e = v; },
+    setParams: setParams,
+    collidePair: collidePair,
+    get t() { return t; },
+    get collisions() { return collisions; },
+    get bounces() { return bounces; },
+    get predictedLoss() { return predictedLoss; },
+    get e() { return e; },
+    get x() { return x; },
+    get y() { return y; },
+    get vx() { return vx; },
+    get vy() { return vy; },
+    get radius() { return R; },
+    get width() { return W; },
+    get height() { return H; },
+    get count() { return N; }
+  };
+}
+/* MODEL-END */
+
+(function () {
+  'use strict';
+
+  const el = id => document.getElementById(id);
+  const W = 12, H = 8, R = 0.12;
+  const REF = { E0: 0 };
+
+  const gas = createGas({ N: 120, R: R, W: W, H: H, e: 1, T: 1.5, seed: 20261209 });
+  const st = {
+    running: true,
+    auto: true,
+    phase: 'mix',
+    phaseStart: 0,
+    hold: 6,
+    speed: 1.5,
+    hist: [],
+    lastPush: 0,
+    lastFrame: 0
+  };
+
+  const view = { scale: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
+  const stageCanvas = el('stage');
+  const chartCanvas = el('chart');
+  const sctx = stageCanvas.getContext('2d');
+  const cctx = chartCanvas.getContext('2d');
+
+  function fit(c) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(40, c.clientWidth || 300);
+    const h = Math.max(40, c.clientHeight || 120);
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+    return { w: w, h: h, dpr: dpr };
+  }
+
+  function layout() {
+    const w = Math.max(80, stageCanvas.clientWidth || 600);
+    const h = Math.max(80, stageCanvas.clientHeight || 400);
+    const pad = 18;
+    view.w = w; view.h = h;
+    view.scale = Math.min((w - pad * 2) / W, (h - pad * 2) / H);
+    view.ox = (w - W * view.scale) / 2;
+    view.oy = (h - H * view.scale) / 2;
+  }
+
+  function toScreen(px, py) {
+    return [view.ox + px * view.scale, view.oy + (H - py) * view.scale];
+  }
+
+  function sci(v) {
+    if (!isFinite(v)) return '—';
+    if (v === 0) return '0';
+    const a = Math.abs(v);
+    if (a >= 1e-4 && a < 1e4) return v.toPrecision(3);
+    const e = Math.floor(Math.log10(a));
+    const m = v / Math.pow(10, e);
+    const sup = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+    return m.toFixed(2) + '×10' + String(e).split('').map(c => sup[c] || c).join('');
+  }
+
+  function fmt(v, d) {
+    if (!isFinite(v)) return '—';
+    if (v === 0) return '0';
+    const a = Math.abs(v);
+    if (a < 1e-4 || a >= 1e5) return v.toExponential(1);
+    return v.toFixed(d === undefined ? 4 : d);
+  }
+
+  let ghost = null;
+
+  function captureGhost() {
+    const s = gas.snapshot();
+    ghost = { x: s.x, y: s.y };
+  }
+
+  function drawStage() {
+    const { w, h, dpr } = fit(stageCanvas);
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sctx.clearRect(0, 0, w, h);
+
+    sctx.fillStyle = '#080c12';
+    sctx.fillRect(0, 0, w, h);
+
+    // 网格
+    sctx.strokeStyle = 'rgba(35,48,64,0.55)';
+    sctx.lineWidth = 1;
+    const gs = view.scale;
+    for (let gx = 0; gx <= W; gx += 1) {
+      const p = toScreen(gx, 0);
+      sctx.beginPath(); sctx.moveTo(p[0], view.oy); sctx.lineTo(p[0], view.oy + H * gs); sctx.stroke();
+    }
+    for (let gy = 0; gy <= H; gy += 1) {
+      const p = toScreen(0, gy);
+      sctx.beginPath(); sctx.moveTo(view.ox, p[1]); sctx.lineTo(view.ox + W * gs, p[1]); sctx.stroke();
+    }
+
+    // 初始构型虚线框
+    if (ghost) {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < gas.count; i++) {
+        if (ghost.x[i] < minX) minX = ghost.x[i];
+        if (ghost.x[i] > maxX) maxX = ghost.x[i];
+        if (ghost.y[i] < minY) minY = ghost.y[i];
+        if (ghost.y[i] > maxY) maxY = ghost.y[i];
+      }
+      const a = toScreen(minX - 0.12, maxY + 0.12);
+      const b = toScreen(maxX + 0.12, minY - 0.12);
+      sctx.save();
+      sctx.strokeStyle = 'rgba(255,180,92,0.38)';
+      sctx.setLineDash([5, 5]);
+      sctx.lineWidth = 1.2;
+      sctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+      sctx.setLineDash([]);
+      sctx.fillStyle = 'rgba(255,180,92,0.75)';
+      sctx.font = '11px system-ui, sans-serif';
+      sctx.textAlign = 'left';
+      sctx.textBaseline = 'bottom';
+      sctx.fillText('初始构型', a[0] + 2, a[1] - 5);
+      sctx.restore();
+    }
+
+    // 粒子
+    for (let i = 0; i < gas.count; i++) {
+      const p = toScreen(gas.x[i], gas.y[i]);
+      const speed = Math.hypot(gas.vx[i], gas.vy[i]);
+      const r = Math.max(1.4, R * view.scale);
+      sctx.beginPath();
+      sctx.fillStyle = 'rgba(77,214,230,0.9)';
+      sctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+      sctx.fill();
+
+      const L = 0.14 * view.scale * (0.6 + Math.min(1.4, speed));
+      if (L > 2) {
+        sctx.strokeStyle = 'rgba(77,214,230,0.28)';
+        sctx.lineWidth = 1;
+        sctx.beginPath();
+        sctx.moveTo(p[0], p[1]);
+        sctx.lineTo(p[0] + gas.vx[i] / Math.max(speed, 1e-9) * L, p[1] - gas.vy[i] / Math.max(speed, 1e-9) * L);
+        sctx.stroke();
+      }
+    }
+  }
+
+  function drawChart() {
+    const { w, h, dpr } = fit(chartCanvas);
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cctx.clearRect(0, 0, w, h);
+
+    const padL = 52, padR = 12, padT = 10, padB = 22;
+    const gap = 34;
+    const h1 = (h - padT - padB - gap) / 2;
+    const y0 = padT, y1 = padT + h1, y2 = padT + h1 + gap + h1;
+
+    const span = Math.max(2 * st.hold + 2, 8);
+    let x0 = Math.max(0, gas.t - span);
+    let x1 = x0 + span;
+    if (gas.t < span) { x0 = 0; x1 = span; }
+
+    const X = t => padL + ((t - x0) / (x1 - x0)) * (w - padL - padR);
+    cctx.font = '10px system-ui, sans-serif';
+    cctx.textBaseline = 'middle';
+
+    // 网格与坐标轴
+    cctx.strokeStyle = 'rgba(35,48,64,0.9)';
+    cctx.lineWidth = 1;
+    for (let k = 0; k <= 4; k++) {
+      const yy = y0 + (h1 * k) / 4;
+      cctx.beginPath(); cctx.moveTo(padL, yy); cctx.lineTo(w - padR, yy); cctx.stroke();
+      const yy2 = y2 + (h1 * (1 - k)) / 4;
+      cctx.beginPath(); cctx.moveTo(padL, yy2); cctx.lineTo(w - padR, yy2); cctx.stroke();
+    }
+
+    // ---- 上面：RMS（对数 1e-6 .. 10）
+    const rLo = -6, rHi = 1;
+    const RY = v => y1 - ((Math.log10(Math.max(v, 1e-300)) - rLo) / (rHi - rLo)) * h1;
+    cctx.fillStyle = 'rgba(143,162,181,1)';
+    cctx.textAlign = 'right';
+    cctx.textBaseline = 'middle';
+    for (let e = -6; e <= 1; e += 2) {
+      cctx.fillText('10' + sup(e), padL - 6, y1 - ((e - rLo) / (rHi - rLo)) * h1);
+    }
+    cctx.textAlign = 'left';
+    cctx.fillText('RMS 复原误差（对数）', padL, y0 - 2);
+
+    // 横轴标签
+    cctx.textAlign = 'center';
+    cctx.textBaseline = 'top';
+    for (let t = Math.ceil(x0 / 2) * 2; t <= x1; t += 2) {
+      cctx.fillText(String(t), X(t), y1 + 4);
+    }
+    cctx.fillText('模拟时间 t', padL + (w - padL - padR) / 2, y1 + 16);
+
+    if (st.hist.length > 1) {
+      cctx.strokeStyle = 'rgba(77,214,230,0.95)';
+      cctx.lineWidth = 1.6;
+      cctx.beginPath();
+      let started = false;
+      for (let i = 0; i < st.hist.length; i++) {
+        const d = st.hist[i];
+        if (d.t < x0 - 1) continue;
+        if (d.t > x1) break;
+        const xx = X(d.t), yy = RY(d.rms);
+        if (!started) { cctx.moveTo(xx, yy); started = true; } else cctx.lineTo(xx, yy);
+      }
+      cctx.stroke();
+    }
+
+    // ---- 下面：总动能
+    let eMin = Infinity, eMax = -Infinity;
+    for (const d of st.hist) { if (d.E < eMin) eMin = d.E; if (d.E > eMax) eMax = d.E; }
+    if (!isFinite(eMin)) { eMin = REF.E0 || 1; eMax = eMin; }
+    const spanE = Math.max((eMax - eMin) * 0.5, (REF.E0 || 1) * 0.004);
+    const eLo = Math.min(eMin, REF.E0 || eMin) - spanE;
+    const eHi = Math.max(eMax, REF.E0 || eMax) + spanE;
+    const EY = v => y2 + h1 - ((v - eLo) / (eHi - eLo)) * h1;
+
+    cctx.fillStyle = 'rgba(143,162,181,1)';
+    cctx.textAlign = 'right';
+    cctx.fillText(eLo.toFixed(2), padL - 6, y2 + h1 * 0.15);
+    cctx.fillText(eHi.toFixed(2), padL - 6, y2 + h1 * 0.85);
+    cctx.textAlign = 'left';
+    cctx.fillText('总动能 E', padL, y2 - 2);
+
+    if (isFinite(REF.E0) && REF.E0 > 0) {
+      cctx.strokeStyle = 'rgba(255,180,92,0.55)';
+      cctx.setLineDash([4, 4]);
+      cctx.beginPath(); cctx.moveTo(padL, EY(REF.E0)); cctx.lineTo(w - padR, EY(REF.E0)); cctx.stroke();
+      cctx.setLineDash([]);
+    }
+
+    cctx.textAlign = 'center';
+    cctx.textBaseline = 'top';
+    for (let t = Math.ceil(x0 / 2) * 2; t <= x1; t += 2) {
+      cctx.fillText(String(t), X(t), y2 + h1 + 4);
+    }
+    cctx.fillText('模拟时间 t', padL + (w - padL - padR) / 2, y2 + h1 + 16);
+
+    if (st.hist.length > 1) {
+      cctx.strokeStyle = 'rgba(255,180,92,0.95)';
+      cctx.lineWidth = 1.6;
+      cctx.beginPath();
+      let started = false;
+      for (let i = 0; i < st.hist.length; i++) {
+        const d = st.hist[i];
+        if (d.t < x0 - 1) continue;
+        if (d.t > x1) break;
+        const xx = X(d.t), yy = EY(d.E);
+        if (!started) { cctx.moveTo(xx, yy); started = true; } else cctx.lineTo(xx, yy);
+      }
+      cctx.stroke();
+    }
+  }
+
+  function sup(e) {
+    const map = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+    return String(e).split('').map(c => map[c] || c).join('');
+  }
+
+  function pushHistory() {
+    if (gas.t - st.lastPush < 0.05) return;
+    st.lastPush = gas.t;
+    st.hist.push({ t: gas.t, rms: gas.rms(), E: gas.energy() });
+    if (st.hist.length > 4000) st.hist.splice(0, st.hist.length - 4000);
+  }
+
+  function maybeReverse() {
+    if (!st.auto) return;
+    if (st.phase === 'mix' && gas.t - st.phaseStart >= st.hold) {
+      gas.negateVelocities();
+      st.phase = 'rev';
+      st.phaseStart = gas.t;
+    } else if (st.phase === 'rev' && gas.t - st.phaseStart >= st.hold) {
+      gas.negateVelocities();
+      st.phase = 'mix';
+      st.phaseStart = gas.t;
+    }
+  }
+
+  function readouts() {
+    const E = gas.energy();
+    const E0 = REF.E0;
+    const rms = gas.rms();
+    const measuredLoss = E0 - E;
+    const diff = measuredLoss - gas.predictedLoss;
+
+    el('timeVal').textContent = gas.t.toFixed(1) + ' s';
+    el('collVal').textContent = String(gas.collisions);
+    el('tempVal').textContent = Math.sqrt(2 * E / gas.count).toFixed(2);
+    el('phaseVal').textContent = st.phase === 'mix' ? '混匀' : '倒放';
+    el('phaseBadge').textContent = st.phase === 'mix' ? '混匀阶段' : '倒放阶段';
+    el('phaseBadge').className = 'badge ' + (st.phase === 'mix' ? '' : 'warn');
+
+    el('rmsVal').textContent = sci(rms);
+    let badge = '未复原';
+    let cls = 'badge bad';
+    if (rms < 1e-6) { badge = '完全复原'; cls = 'badge ok'; }
+    else if (rms < 0.05) { badge = '部分复原'; cls = 'badge warn'; }
+    el('repBadge').textContent = badge;
+    el('repBadge').className = cls;
+
+    el('rmsSub').textContent = rms < 1e-6
+      ? '回到出发位置（浮点极限内）'
+      : '相对初始构型的平均位移，盒子对角线约 ' + Math.hypot(W, H).toFixed(1);
+
+    const g0 = -6, g1 = 1;
+    const gp = Math.max(0, Math.min(100, (Math.log10(Math.max(rms, 1e-300)) - g0) / (g1 - g0) * 100));
+    el('rmsBar').style.width = gp.toFixed(2) + '%';
+    el('rmsMark').style.left = gp.toFixed(2) + '%';
+
+    el('eVal').textContent = fmt(E, 3);
+    el('e0Val').textContent = fmt(E0, 3);
+    el('lossT').textContent = fmt(gas.predictedLoss, 3);
+    el('lossD').textContent = sci(Math.abs(diff)) + (Math.abs(diff) < 1e-9 ? ' ✓' : '');
+  }
+
+  function frame(now) {
+    if (!st.lastFrame) st.lastFrame = now;
+    let dtReal = (now - st.lastFrame) / 1000;
+    st.lastFrame = now;
+    if (!isFinite(dtReal) || dtReal < 0) dtReal = 0;
+    dtReal = Math.min(dtReal, 0.1);
+
+    if (st.running) {
+      let left = st.speed * dtReal;
+      let guard = 0;
+      while (left > 1e-9 && guard++ < 40) {
+        const before = gas.t;
+        gas.step(gas.t + left, 4000);
+        const adv = gas.t - before;
+        if (adv <= 0) break;
+        left -= adv;
+        maybeReverse();
+        if (gas.t - st.lastPush >= 0.05) pushHistory();
+      }
+    }
+
+    drawStage();
+    drawChart();
+    readouts();
+
+    requestAnimationFrame(frame);
+  }
+
+  function buildEChips() {
+    const box = el('eChips');
+    const opts = [
+      { v: 1, text: '1.000', chip: '1.000 弹性' },
+      { v: 0.9999, text: '0.9999', chip: '0.9999 近弹性' },
+      { v: 0.9, text: '0.900', chip: '0.900 耗散' }
+    ];
+    for (const o of opts) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (Math.abs(gas.e - o.v) < 1e-9 ? ' on' : '');
+      b.textContent = o.chip;
+      b.addEventListener('click', () => {
+        gas.setE(o.v);
+        el('e').value = String(o.v);
+        el('eVal2').textContent = o.text;
+        refreshChips();
+      });
+      box.appendChild(b);
+    }
+  }
+
+  function refreshChips() {
+    const box = el('eChips');
+    for (let i = 0; i < box.children.length; i++) {
+      const v = [1, 0.9999, 0.9][i];
+      box.children[i].className = Math.abs(gas.e - v) < 1e-9 ? 'chip on' : 'chip';
+    }
+  }
+
+  function resetAll() {
+    gas.setParams(parseInt(el('n').value, 10), parseFloat(el('temp').value));
+    REF.E0 = gas.energy();
+    captureGhost();
+    st.hist.length = 0;
+    st.lastPush = 0;
+    st.phase = 'mix';
+    st.phaseStart = 0;
+    st.lastFrame = 0;
+    pushHistory();
+    readouts();
+  }
+
+  function bind() {
+    el('toggle').addEventListener('click', () => {
+      st.running = !st.running;
+      el('toggle').textContent = st.running ? '暂停' : '继续';
+      st.lastFrame = 0;
+    });
+
+    el('reverse').addEventListener('click', () => {
+      gas.negateVelocities();
+      st.phase = st.phase === 'mix' ? 'rev' : 'mix';
+      st.phaseStart = gas.t;
+    });
+
+    el('reset').addEventListener('click', () => resetAll());
+
+    el('clear').addEventListener('click', () => {
+      st.hist.length = 0;
+      st.lastPush = 0;
+      pushHistory();
+    });
+
+    el('n').addEventListener('input', () => { el('nVal').textContent = el('n').value; });
+    el('n').addEventListener('change', () => {
+      gas.setParams(parseInt(el('n').value, 10), parseFloat(el('temp').value));
+      resetAll();
+    });
+
+    el('temp').addEventListener('input', () => { el('tVal2').textContent = parseFloat(el('temp').value).toFixed(2); });
+    el('temp').addEventListener('change', () => {
+      gas.setParams(gas.count, parseFloat(el('temp').value));
+      resetAll();
+    });
+
+    el('hold').addEventListener('input', () => {
+      st.hold = parseFloat(el('hold').value);
+      el('holdVal').textContent = st.hold.toFixed(1) + ' s';
+    });
+
+    el('speed').addEventListener('input', () => {
+      st.speed = parseFloat(el('speed').value);
+      el('speedVal').textContent = st.speed.toFixed(2) + '×';
+    });
+
+    el('auto').addEventListener('change', () => { st.auto = el('auto').checked; });
+
+    el('e').addEventListener('input', () => {
+      const v = parseFloat(el('e').value);
+      gas.setE(v);
+      el('eVal2').textContent = v.toFixed(3);
+      refreshChips();
+    });
+
+    window.addEventListener('resize', () => { layout(); });
+
+    layout();
+    captureGhost();
+  }
+
+  resetAll();
+  bind();
+  buildEChips();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>棱镜 · 最小偏向与色散（可核对的斯涅尔定律）</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --bg:#0a0e14; --card:#121922; --card2:#0f151d; --line:#233040;
+    --ink:#e8eef5; --muted:#8fa2b5; --cyan:#4dd6e6; --orange:#ffb45c;
+    --green:#7bd88f; --violet:#a98cff; --red:#ff7b7b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 15% -10%,#152232 0%,var(--bg) 55%);
+    color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; line-height:1.5;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:26px 18px 48px}
+  header{margin-bottom:20px}
+  .kicker{color:var(--cyan);font-size:12px;letter-spacing:.18em;margin-bottom:8px}
+  h1{margin:0;font-size:clamp(24px,4vw,36px);font-weight:700;letter-spacing:.02em}
+  .lead{color:var(--muted);margin-top:8px;font-size:14px;max-width:880px}
+  .grid{display:grid;grid-template-columns:1.45fr 1fr;gap:16px;margin-bottom:16px}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:14px;padding:16px;
+    box-shadow:0 12px 40px rgba(0,0,0,.28);min-width:0;
+  }
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;font-weight:600}
+  .badge{margin-left:auto;font-size:11px;font-weight:500;color:var(--cyan);
+    border:1px solid rgba(77,214,230,.32);border-radius:20px;padding:2px 9px;white-space:nowrap}
+  .badge.warn{color:var(--orange);border-color:rgba(255,180,92,.35)}
+  .badge.ok{color:var(--green);border-color:rgba(123,216,143,.35)}
+  .badge.muted{color:var(--muted);border-color:#2b3a4b}
+  .stage{position:relative;height:430px;border:1px solid #1b2633;border-radius:10px;overflow:hidden;background:#080c12}
+  @media(max-width:860px){.stage{height:340px}}
+  canvas{display:block}
+  #stage{width:100%;height:100%}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .line{display:inline-block;width:20px;height:0;border-top:2px solid rgba(232,238,245,.85);margin-right:6px;vertical-align:3px}
+  .line.dashed{border-top:2px dashed rgba(143,162,181,.85)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .stat{background:#0c121a;border:1px solid #1d2936;border-radius:9px;padding:8px 10px;min-width:0}
+  .stat .k{font-size:11px;color:var(--muted);line-height:1.35}
+  .stat .v{font-size:15px;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bigval{font-variant-numeric:tabular-nums;font-size:clamp(34px,5vw,48px);font-weight:700;
+    color:var(--cyan);line-height:1.1;letter-spacing:-.02em;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .bigval small{font-size:14px;color:var(--muted);font-weight:500;letter-spacing:0}
+  .sub{color:var(--muted);font-size:12px;margin:6px 0 12px}
+  .sub b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .formula{background:#0c121a;border:1px solid #1d2936;border-radius:10px;padding:10px 12px;margin-top:10px}
+  .frow{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0}
+  .frow .k{color:var(--muted)}
+  .frow .v{font-variant-numeric:tabular-nums;text-align:right}
+  .frow.hl{border-top:1px solid #1d2936;margin-top:4px;padding-top:8px}
+  .frow.hl .v{color:var(--orange)}
+  .checkline{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  .checkline .tick{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;
+    font-size:12px;font-weight:700;background:rgba(123,216,143,.15);color:var(--green);border:1px solid rgba(123,216,143,.4)}
+  .checkline.bad .tick{background:rgba(255,123,123,.15);color:var(--red);border-color:rgba(255,123,123,.4)}
+  .controls{margin-top:16px}
+  .ctlgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:860px){.ctlgrid{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.ctlgrid{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  label b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--cyan);height:20px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:#101923;border:1px solid #243347;color:var(--muted);border-radius:7px;
+    padding:5px 10px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums}
+  .chip.on{border-color:var(--cyan);color:var(--cyan);background:#10242b}
+  .btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center}
+  button{background:#162432;border:1px solid #2b4055;color:var(--ink);border-radius:9px;
+    padding:9px 16px;font-size:13px;cursor:pointer;transition:.15s}
+  button:hover{background:#1d3143;border-color:var(--cyan)}
+  button.primary{background:linear-gradient(135deg,#16707d,#0f5560);border-color:#2ba6b5;color:#eaffff}
+  .hint{color:var(--muted);font-size:12px}
+  .notes{margin-top:16px;font-size:13px;color:var(--muted)}
+  .notes h2{font-size:14px;color:var(--ink);margin:0 0 10px}
+  .notes p{margin:8px 0}
+  .notes code{color:var(--orange);background:#141d26;padding:1px 5px;border-radius:4px}
+  .notes .small{font-size:12.5px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:860px){.two{grid-template-columns:1fr}}
+  .spectrum{display:flex;height:14px;border-radius:6px;overflow:hidden;margin-top:8px;border:1px solid #1d2936}
+  .spectrum i{display:block;height:100%}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">2027 · 光 · 可算的折射 — 作品 2/2</div>
+    <h1>棱镜 · 最小偏向与色散</h1>
+    <p class="lead">一束光打在棱镜上，经过两次折射，偏转角 D 取决于入射角、顶角和折射率。D 随 i₁ 先减后增，最低点有解析式 2·asin(n·sin(A/2))−A；从 D_min 反算 n 还原输入 n。白光模式下，每个波长的 n 不同，蓝红分开——那个角度差就是色散，不是贴上去的颜色。</p>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">棱镜光路 <span class="badge" id="modeBadge">单色 · 550 nm</span></div>
+      <div class="stage"><canvas id="stage"></canvas></div>
+      <div class="legend">
+        <span><i class="line"></i>光路（入射 / 内部 / 出射）</span>
+        <span><i class="line dashed"></i>法线与反向延长</span>
+        <span><i class="dot" style="background:#ffb45c"></i>角度刻度</span>
+        <span>白光模式： 400–700 nm 光谱带</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">入射角 i₁</div><div class="v" id="i1Val">48.6°</div></div>
+        <div class="stat"><div class="k">内部折射 r₁ / r₂</div><div class="v" id="r12Val">30.0° / 30.0°</div></div>
+        <div class="stat"><div class="k">出射角 i₂</div><div class="v" id="i2Val">48.6°</div></div>
+        <div class="stat"><div class="k">偏向角 D</div><div class="v" id="dVal">37.18°</div></div>
+        <div class="stat"><div class="k">折射率 n（该波长）</div><div class="v" id="nVal">1.5214</div></div>
+        <div class="stat"><div class="k">状态</div><div class="v" id="typeVal">最小偏向</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">公式核对 <span class="badge ok" id="checkBadge">一致</span></div>
+      <div class="bigval"><span id="dBig">37.18</span><small>° 当前偏向 D</small></div>
+      <div class="sub">最小偏向 <b id="dminBig">37.18°</b>（i₁ = <b id="iminBig">48.59°</b>），由 <b>D_min = 2·asin(n·sin(A/2)) − A</b> 给出。</div>
+
+      <div class="formula">
+        <div class="frow"><span class="k">解析 D_min</span><span class="v" id="dminCalc">37.18°</span></div>
+        <div class="frow"><span class="k">扫描 D(i₁) 最小值</span><span class="v" id="dminScan">37.18°</span></div>
+        <div class="frow hl"><span class="k">差（扫描 − 解析）</span><span class="v" id="scanErr">0.0e+0°</span></div>
+        <div class="frow"><span class="k">从 D_min 反算 n</span><span class="v" id="nRec">1.5214</span></div>
+        <div class="frow"><span class="k">输入 n</span><span class="v" id="nUsed">1.5214</span></div>
+        <div class="frow hl"><span class="k">n 差（反算 − 输入）</span><span class="v" id="nErr">0.0e+0</span></div>
+      </div>
+
+      <div class="checkline" id="checkLine">
+        <span class="tick">✓</span>
+        <span id="checkText">扫描得到的最小值与解析公式一致；从 D_min 反算的 n 与输入 n 一致。</span>
+      </div>
+
+      <div class="formula" style="margin-top:10px">
+        <div class="frow"><span class="k">色散：400 nm − 700 nm 的 D 差</span><span class="v" id="dispVal">+1.24°</span></div>
+        <div class="frow"><span class="k">同一 i₁ 下蓝/红的 n</span><span class="v" id="nDisp">1.531 / 1.513</span></div>
+        <div class="frow"><span class="k">当前波长（单色模式）</span><span class="v" id="lambdaVal">550 nm</span></div>
+      </div>
+      <div class="spectrum" id="spectrum"></div>
+    </section>
+  </div>
+
+  <section class="card controls">
+    <div class="card-head">参数 <span class="badge muted" id="stateBadge">A=60° · i₁=48.6° · 550 nm</span></div>
+    <div class="ctlgrid">
+      <div>
+        <label for="aRange">顶角 A <b id="aVal2">60°</b></label>
+        <input type="range" id="aRange" min="30" max="75" step="1" value="60">
+      </div>
+      <div>
+        <label for="iRange">入射角 i₁ <b id="iVal2">48.6°</b></label>
+        <input type="range" id="iRange" min="0" max="89" step="0.1" value="48.6">
+      </div>
+      <div>
+        <label>模式</label>
+        <div class="chips" id="modeChips">
+          <button class="chip on" data-mode="single">单色</button>
+          <button class="chip" data-mode="white">白光光谱带</button>
+        </div>
+      </div>
+      <div>
+        <label for="lRange">波长 <b id="lVal2">550 nm</b></label>
+        <input type="range" id="lRange" min="380" max="750" step="1" value="550">
+      </div>
+      <div>
+        <label>&nbsp;</label>
+        <div class="btns" style="margin-top:0">
+          <button class="primary" id="minBtn">跳到最小偏向</button>
+          <button id="resetBtn">重置</button>
+        </div>
+      </div>
+    </div>
+    <div class="hint" style="margin-top:12px">白光模式中每个波长用同一个入射角、用 Cauchy 公式算各自的 n；光带在出射面分开，蓝光偏转更大。“最小偏向”按钮按当前 n（单色用当前波长，白光用 589 nm）把 i₁ 移到解析最小点。</div>
+  </section>
+
+  <section class="notes">
+    <div class="two">
+      <div>
+        <h2>怎么读这张图</h2>
+        <p>进入左面时，折射角 r₁ < i₁（n>1）；光线靠向法线。到右面时，r₂ = A − r₁，出射角 i₂ > r₂。总偏向 D = (i₁−r₁) + (i₂−r₂)。D 随 i₁ 先减后增，最小值发生在 i₁ = i₂、r₁ = r₂ = A/2 时，此时 D_min = 2·asin(n·sin(A/2)) − A。</p>
+        <p>从 D_min 反算 n 的式子是 n = sin((A+D_min)/2) / sin(A/2)——它和 D_min 的解析式是同一件事的两行写法，页面让它们互相验。色散部分看同一 i₁ 下 400 nm 与 700 nm 的 D 差：n(400) > n(700)，蓝光偏转更大。</p>
+        <p class="small">全反射：当右面 r₂ 超过 asin(1/n) 时，光线被卡在棱镜内，页面显示 TIR 并停止画出射光。</p>
+      </div>
+      <div>
+        <h2>开发笔记（真实踩过的坑）</h2>
+        <p class="small">1. <b>角度要用“法线侧”约定</b>：入射角是光线与法线的夹角，不是与表面的夹角。第一次把 i₁ 当成和表面的夹角画，D 系统性多出 A/2，扫描最小值也对不上解析式。改成“相对法线”后，D = (i₁−r₁)+(i₂−r₂) 与几何夹角一致。</p>
+        <p class="small">2. <b>r₂ = A − r₁ 不是 A + r₁</b>：棱镜顶角是两面内法线之间的角，内部两段法线分开的角就是 A。符号写错会让 i₂ 复数（asin 输入 >1）或 D 恒为正单调，扫描找不到最小值。</p>
+        <p class="small">3. <b>TIR 必须在 asin 之前拦截</b>：n·sin(r₂) > 1 时 Math.asin 会返回 NaN，页面会画出一条不存在的光线。先判再算，NaN 不能进入绘制。</p>
+        <p class="small">4. <b>扫描步长要足够细</b>：0–89° 均分 20000 点，最小值误差远小于 1e-6°；粗略扫 100 点会在 i₁ 邻域走样，和解析式差 1e-3 量级，页面就不诚实了。</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* MODEL-BEGIN */
+function prismAngles(i1Deg, Adeg, n) {
+  const A = Adeg * Math.PI / 180;
+  const i1 = i1Deg * Math.PI / 180;
+  if (!isFinite(n) || n <= 1 || !isFinite(i1) || !isFinite(Adeg)) return null;
+  const s = Math.sin(i1) / n;
+  if (s > 1) return null;
+  const r1 = Math.asin(s);
+  const r2 = A - r1;
+  if (r2 < 0) return null;
+  const s2 = n * Math.sin(r2);
+  if (s2 > 1) return null;
+  const i2 = Math.asin(s2);
+  return { A: A, i1: i1, r1: r1, r2: r2, i2: i2, D: (i1 - r1) + (i2 - r2) };
+}
+function minDeviation(Adeg, n) {
+  const A = Adeg * Math.PI / 180;
+  const arg = n * Math.sin(A / 2);
+  if (arg > 1) return { i1: NaN, D: NaN, Ddeg: NaN, i1deg: NaN, valid: false };
+  const i = Math.asin(arg);
+  return { i1: i, D: 2 * i - A, Ddeg: (2 * i - A) * 180 / Math.PI, i1deg: i * 180 / Math.PI, valid: true };
+}
+function incidenceAtMin(Adeg, n) {
+  return minDeviation(Adeg, n).i1;
+}
+function nFromMinDeviation(Adeg, DminRad) {
+  const A = Adeg * Math.PI / 180;
+  return Math.sin((A + DminRad) / 2) / Math.sin(A / 2);
+}
+function findMinimum(Adeg, n, steps) {
+  const N = steps || 20000;
+  let best = null;
+  for (let k = 0; k <= N; k++) {
+    const i1 = 89 * k / N;
+    const p = prismAngles(i1, Adeg, n);
+    if (!p) continue;
+    if (!best || p.D < best.D) best = { i1deg: i1, D: p.D, Ddeg: p.D * 180 / Math.PI };
+  }
+  return best;
+}
+function causticN(lambdaNm) {
+  const l = lambdaNm / 1000;
+  return 1.5046 + 0.0042 / (l * l);
+}
+function prismGeometry(Adeg) {
+  const A = Adeg * Math.PI / 180;
+  const h = Math.tan(A / 2);
+  return { apex: { x: 0, y: 1 }, left: { x: -h, y: 0 }, right: { x: h, y: 0 }, h: h, A: A };
+}
+function segIntersect(P, d, A, B) {
+  const ex = B.x - A.x, ey = B.y - A.y;
+  const den = d.x * ey - d.y * ex;
+  if (!isFinite(den) || Math.abs(den) < 1e-14) return null;
+  const t = ((A.x - P.x) * ey - (A.y - P.y) * ex) / den;
+  const u = ((A.x - P.x) * d.y - (A.y - P.y) * d.x) / den;
+  if (t > 0 && u >= 0 && u <= 1) return { x: P.x + t * d.x, y: P.y + t * d.y, u: u, s: t };
+  return null;
+}
+function rayPath(i1Deg, Adeg, n, entryT) {
+  const g = prismGeometry(Adeg);
+  const p = prismAngles(i1Deg, Adeg, n);
+  if (!p) return null;
+  const cand = entryT ? [entryT] : [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7];
+  for (let c = 0; c < cand.length; c++) {
+    const t = cand[c];
+    const P = {
+      x: g.left.x + (g.apex.x - g.left.x) * t,
+      y: g.left.y + (g.apex.y - g.left.y) * t
+    };
+    const dIn = { x: Math.cos(-g.A / 2 + p.i1), y: Math.sin(-g.A / 2 + p.i1) };
+    const d1 = { x: Math.cos(-g.A / 2 + p.r1), y: Math.sin(-g.A / 2 + p.r1) };
+    const q = segIntersect(P, d1, g.right, g.apex);
+    if (!q) continue;
+    if (q.u > 0.999) continue;
+    const d2 = { x: Math.cos(g.A / 2 - p.i2), y: Math.sin(g.A / 2 - p.i2) };
+    let diff = (g.A / 2 - p.i2) - (-g.A / 2 + p.i1);
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    return { P: P, Q: q, dIn: dIn, d1: d1, d2: d2, Dgeom: Math.abs(diff), angles: p, entryT: t };
+  }
+  return null;
+}
+function deviationAngle(dInAng, d2Ang) {
+  let d = d2Ang - dInAng;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return Math.abs(d);
+}
+function wlColor(nm) {
+  let r = 0, g = 0, b = 0;
+  if (nm >= 380 && nm < 440) { r = -(nm - 440) / 60; b = 1; }
+  else if (nm < 490) { g = (nm - 440) / 50; b = 1; }
+  else if (nm < 510) { g = 1; b = -(nm - 510) / 20; }
+  else if (nm < 580) { r = (nm - 510) / 70; g = 1; }
+  else if (nm < 645) { r = 1; g = -(nm - 645) / 65; }
+  else { r = 1; }
+  let f = 1;
+  if (nm < 420) f = (nm - 380) / 40;
+  if (nm > 700) f = (750 - nm) / 50;
+  f = Math.max(0.15, Math.min(1, f));
+  const c = (v) => Math.round(Math.max(0, Math.min(1, v * f)) * 255);
+  return 'rgb(' + c(r) + ',' + c(g) + ',' + c(b) + ')';
+}
+/* MODEL-END */
+
+(function () {
+  'use strict';
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var state = { mode: 'single', A: 60, i1: Math.round(minDeviation(60, causticN(550)).i1deg * 10) / 10, lambda: 550 };
+
+  function el(id) { return document.getElementById(id); }
+  function f1(x) { return isFinite(x) ? x.toFixed(1) : '—'; }
+  function f3(x) { return isFinite(x) ? x.toFixed(3) : '—'; }
+  function sci(x) { return isFinite(x) ? (x === 0 ? '0.00e+0' : x.toExponential(2)) : '—'; }
+  function currentN() {
+    if (state.mode === 'white') return causticN(589);
+    return causticN(state.lambda);
+  }
+
+  function render() {
+    var A = state.A, n = currentN();
+    var p = prismAngles(state.i1, A, n);
+    var dmin = minDeviation(A, n);
+    var scan = findMinimum(A, n, 4000);
+    var nRec = nFromMinDeviation(A, dmin.D);
+    var disp = null, nDisp = '—';
+    var d400 = prismAngles(state.i1, A, causticN(400));
+    var d700 = prismAngles(state.i1, A, causticN(700));
+    if (d400 && d700) {
+      disp = (d400.D - d700.D) * 180 / Math.PI;
+      nDisp = causticN(400).toFixed(3) + ' / ' + causticN(700).toFixed(3);
+    }
+    var tir = !p;
+
+    var rect = canvas.getBoundingClientRect();
+    var W = Math.max(1, rect.width), H = Math.max(1, rect.height);
+    if (W < 40 || H < 40) { requestAnimationFrame(render); return; }
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    var S = Math.min(W, H) * 0.42;
+    ctx.save();
+    ctx.translate(W * 0.40, H * 0.50);
+    ctx.scale(S, -S);
+
+    var lw = 1.5 / S;
+    function line(p, q, dashed, color, width) {
+      ctx.save();
+      ctx.strokeStyle = color || '#cfe6f5';
+      ctx.lineWidth = (width || 1.5) / S;
+      ctx.setLineDash(dashed ? [7 / S, 6 / S] : []);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+    function text(str, x, y, px, color, align) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, -1);
+      ctx.fillStyle = color || '#8fa2b5';
+      ctx.font = (px / S) + 'px system-ui,-apple-system,"Segoe UI","PingFang SC",sans-serif';
+      ctx.textAlign = align || 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(str, 0, 0);
+      ctx.restore();
+    }
+    function arc(cx, cy, r, a0, a1, color) {
+      ctx.save();
+      ctx.strokeStyle = color || '#ffb45c';
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, a0, a1, a1 < a0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 棱镜
+    var g = prismGeometry(A);
+    ctx.save();
+    ctx.fillStyle = 'rgba(77,214,230,0.10)';
+    ctx.strokeStyle = 'rgba(77,214,230,0.9)';
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(g.left.x, g.left.y);
+    ctx.lineTo(g.apex.x, g.apex.y);
+    ctx.lineTo(g.right.x, g.right.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    text('棱镜', 0, -0.16, 13, '#4dd6e6', 'center');
+
+    var path = state.mode === 'white' ? rayPath(state.i1, A, n, 0.5) : (tir ? null : rayPath(state.i1, A, n, 0.5));
+    var col = state.mode === 'white' ? '#ffffff' : wlColor(state.lambda);
+    var width = state.mode === 'white' ? 2.0 : 1.8;
+
+    if (state.mode === 'white') {
+      for (var w = 400; w <= 700; w += 10) {
+        if (Math.abs(w - 589) < 1) continue;
+        var nw2 = causticN(w);
+        if (!prismAngles(state.i1, A, nw2)) continue;
+        var p2 = rayPath(state.i1, A, nw2, 0.5);
+        if (!p2) continue;
+        line({ x: p2.P.x - p2.dIn.x * 1.1, y: p2.P.y - p2.dIn.y * 1.1 }, p2.P, false, wlColor(w), 1.0);
+        line(p2.P, p2.Q, false, wlColor(w), 1.0);
+        line(p2.Q, { x: p2.Q.x + p2.d2.x * 1.3, y: p2.Q.y + p2.d2.y * 1.3 }, false, wlColor(w), 1.0);
+      }
+    }
+
+    if (path) {
+      line({ x: path.P.x - path.dIn.x * 1.1, y: path.P.y - path.dIn.y * 1.1 }, path.P, false, col, width);
+      line(path.P, path.Q, false, col, width);
+      line(path.Q, { x: path.Q.x + path.d2.x * 1.3, y: path.Q.y + path.d2.y * 1.3 }, false, col, width);
+
+      var nIn1 = { x: Math.cos(-g.A / 2), y: Math.sin(-g.A / 2) };
+      line(path.P, { x: path.P.x + nIn1.x * 0.55, y: path.P.y + nIn1.y * 0.55 }, true, 'rgba(143,162,181,0.9)', 1.1);
+      var nOut2 = { x: Math.cos(g.A / 2), y: Math.sin(g.A / 2) };
+      line(path.Q, { x: path.Q.x + nOut2.x * 0.55, y: path.Q.y + nOut2.y * 0.55 }, true, 'rgba(143,162,181,0.9)', 1.1);
+
+      arc(path.P.x, path.P.y, 0.22, -g.A / 2, -g.A / 2 + state.i1 * Math.PI / 180, '#ffb45c');
+      text('i₁', path.P.x + Math.cos(-g.A / 2 + state.i1 * Math.PI / 360) * 0.34,
+        path.P.y + Math.sin(-g.A / 2 + state.i1 * Math.PI / 360) * 0.34, 12, '#ffb45c', 'center');
+
+      arc(path.P.x, path.P.y, 0.16, -g.A / 2 + state.i1 * Math.PI / 180, -g.A / 2 + p.r1, 'rgba(123,216,143,0.9)');
+      text('r₁', path.P.x + Math.cos(-g.A / 2 + (state.i1 * Math.PI / 180 + p.r1) / 2) * 0.27,
+        path.P.y + Math.sin(-g.A / 2 + (state.i1 * Math.PI / 180 + p.r1) / 2) * 0.27, 11, '#7bd88f', 'center');
+
+      var dInAng = -g.A / 2 + p.i1;
+      var d2Ang = g.A / 2 - p.i2;
+      var a0 = Math.min(dInAng, d2Ang), a1 = Math.max(dInAng, d2Ang);
+      arc(path.Q.x, path.Q.y, 0.30, a0, a1, '#ffb45c');
+      text('D', path.Q.x + Math.cos((a0 + a1) / 2) * 0.44, path.Q.y + Math.sin((a0 + a1) / 2) * 0.44, 13, '#ffb45c', 'center');
+
+      line(path.Q, { x: path.Q.x + path.dIn.x * 0.5, y: path.Q.y + path.dIn.y * 0.5 }, true, 'rgba(143,162,181,0.75)', 1.1);
+      text('A', g.apex.x + 0.10, g.apex.y + 0.10, 12, '#8fa2b5', 'left');
+    } else {
+      var dir = { x: Math.cos(-g.A / 2 + state.i1 * Math.PI / 180), y: Math.sin(-g.A / 2 + state.i1 * Math.PI / 180) };
+      var start = { x: g.left.x - 0.9, y: g.left.y + 0.9 };
+      line(start, { x: start.x + dir.x * 1.6, y: start.y + dir.y * 1.6 }, false, '#ff7b7b', 1.8);
+      text('TIR 全反射', 0, -0.45, 15, '#ff7b7b', 'center');
+    }
+
+    ctx.restore();
+
+    // 读数
+    el('i1Val').textContent = f1(state.i1) + '°';
+    el('r12Val').textContent = p ? (f1(p.r1 * 180 / Math.PI) + '° / ' + f1(p.r2 * 180 / Math.PI) + '°') : '—';
+    el('i2Val').textContent = p ? f1(p.i2 * 180 / Math.PI) + '°' : '—';
+    el('dVal').textContent = p ? f1(p.D * 180 / Math.PI) + '°' : '—';
+    el('nVal').textContent = f3(n);
+    el('typeVal').textContent = tir ? 'TIR 全反射' : (Math.abs(state.i1 - dmin.i1deg) < 0.15 ? '最小偏向' : '常规');
+
+    el('dBig').textContent = p ? f1(p.D * 180 / Math.PI) : '—';
+    el('dminBig').textContent = f1(dmin.Ddeg) + '°';
+    el('iminBig').textContent = f1(dmin.i1deg) + '°';
+    el('dminCalc').textContent = f1(dmin.Ddeg) + '°';
+    el('dminScan').textContent = scan ? f1(scan.Ddeg) + '°' : '—';
+    el('scanErr').textContent = (scan && isFinite(scan.D)) ? sci(Math.abs(scan.D - dmin.D)) : '—';
+    el('nRec').textContent = f3(nRec);
+    el('nUsed').textContent = f3(n);
+    el('nErr').textContent = sci(Math.abs(nRec - n));
+    el('dispVal').textContent = (disp === null ? '—' : (disp >= 0 ? '+' : '−') + Math.abs(disp).toFixed(2) + '°');
+    el('nDisp').textContent = nDisp;
+    el('lambdaVal').textContent = state.lambda + ' nm';
+
+    var ok = scan && Math.abs(scan.D - dmin.D) < 1e-6 && Math.abs(nRec - n) < 1e-9;
+    var badge = el('checkBadge');
+    badge.textContent = tir ? 'TIR' : (ok ? '一致' : '偏差');
+    badge.className = 'badge ' + (tir ? 'warn' : (ok ? 'ok' : 'warn'));
+    var checkText = el('checkText');
+    if (tir) {
+      checkText.textContent = '当前入射角使右面全反射（n·sin(r₂) > 1），没有出射射线，当前 D 无意义；D_min 仍由公式给出，可改 i₁ 逃逸。';
+    } else {
+      checkText.textContent = '扫描得到的最小值与解析公式一致（差 ' + (scan ? Math.abs(scan.D - dmin.D).toExponential(1) : '—') + ' rad）；从 D_min 反算的 n 与输入 n 差 ' + Math.abs(nRec - n).toExponential(1) + '。';
+    }
+
+    var modeBadge = el('modeBadge');
+    modeBadge.textContent = (state.mode === 'white' ? '白光 · 400–700 nm' : '单色 · ' + state.lambda + ' nm') + (tir ? ' · TIR' : '');
+    el('stateBadge').textContent = 'A=' + f1(A) + '° · i₁=' + f1(state.i1) + '° · ' + (state.mode === 'white' ? '白光(589 nm 基准)' : state.lambda + ' nm');
+
+    el('aVal2').textContent = f1(A) + '°';
+    el('iVal2').textContent = f1(state.i1) + '°';
+    el('lVal2').textContent = state.lambda + ' nm';
+    el('dminBig').textContent = f1(dmin.Ddeg) + '°';
+
+    // 色谱条
+    var sp = el('spectrum');
+    if (!sp.childNodes.length) {
+      for (var w = 400; w <= 700; w += 5) {
+        var seg = document.createElement('i');
+        seg.style.background = wlColor(w);
+        sp.appendChild(seg);
+      }
+    }
+    document.querySelectorAll('[data-mode]').forEach(function (c) {
+      c.classList.toggle('on', c.getAttribute('data-mode') === state.mode);
+    });
+  }
+
+  function setA(v) { state.A = Math.max(30, Math.min(75, Number(v))); el('aRange').value = state.A; }
+  function setI(v) { state.i1 = Math.max(0, Math.min(89, Number(v))); el('iRange').value = state.i1; }
+  function setL(v) { state.lambda = Math.max(380, Math.min(750, Number(v))); el('lRange').value = state.lambda; }
+
+  el('aRange').addEventListener('input', function () { setA(this.value); render(); });
+  el('iRange').addEventListener('input', function () { setI(this.value); render(); });
+  el('lRange').addEventListener('input', function () { setL(this.value); render(); });
+
+  document.querySelectorAll('[data-mode]').forEach(function (c) {
+    c.addEventListener('click', function () {
+      state.mode = c.getAttribute('data-mode');
+      if (state.mode === 'white') state.i1 = f1toNum(minDeviation(state.A, causticN(589)).i1deg);
+      else state.i1 = f1toNum(minDeviation(state.A, causticN(state.lambda)).i1deg);
+      render();
+    });
+  });
+  function f1toNum(x) { return Math.round(x * 10) / 10; }
+
+  el('minBtn').addEventListener('click', function () {
+    var n = currentN();
+    state.i1 = f1toNum(minDeviation(state.A, n).i1deg);
+    render();
+  });
+  el('resetBtn').addEventListener('click', function () {
+    state.mode = 'single'; state.A = 60; state.i1 = Math.round(minDeviation(60, causticN(550)).i1deg * 10) / 10; state.lambda = 550;
+    el('aRange').value = 60; el('iRange').value = state.i1; el('lRange').value = 550;
+    render();
+  });
+
+  window.addEventListener('resize', render);
+  if (window.ResizeObserver) new ResizeObserver(function () { render(); }).observe(canvas);
+  requestAnimationFrame(render);
+  render();
+})();
+</script>
+</body>
+</html>

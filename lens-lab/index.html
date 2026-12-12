@@ -284,7 +284,7 @@ function buildRays(a, f, h) {
 
     var parallel = !isFinite(R.I.x);
     var extX = Math.max(state.a, Math.abs(f) * 1.35, parallel ? 30 : Math.abs(R.I.x), 30) * 1.35;
-    var extY = Math.max(state.h, Math.abs(R.I.y), Math.abs(f) * 1.35, 30) * 1.9;
+    var extY = Math.max(state.h, parallel ? state.h : Math.abs(R.I.y), Math.abs(f) * 1.35, 30) * 1.9;
     var S = Math.min((W / 2 - 46) / extX, (H / 2 - 46) / extY);
 
     ctx.save();
@@ -548,7 +548,7 @@ function buildRays(a, f, h) {
     var f = fval();
     var R = buildRays(state.a, f, state.h);
     var extX = Math.max(state.a, Math.abs(f) * 1.35, isFinite(R.I.x) ? Math.abs(R.I.x) : 30, 30) * 1.35;
-    var extY = Math.max(state.h, Math.abs(R.I.y), Math.abs(f) * 1.35, 30) * 1.9;
+    var extY = Math.max(state.h, parallel ? state.h : Math.abs(R.I.y), Math.abs(f) * 1.35, 30) * 1.9;
     var S = Math.min((rect.width / 2 - 46) / extX, (rect.height / 2 - 46) / extY);
     return { x: (ev.clientX - rect.left - rect.width / 2) / S, y: -(ev.clientY - rect.top - rect.height / 2) / S, S: S };
   }

@@ -43,6 +43,8 @@
 | 双摆蝴蝶效应 | [double-pendulum](double-pendulum/) | 可见双摆分家 + 不可见影子摆 Benettin 重正化，现场实测最大 Lyapunov 指数（换 ε/τ/dt 不变） |
 | 洛伦兹吸引子 · 分形维数 | [lorenz-attractor](lorenz-attractor/) | Benettin + QR 完整 Lyapunov 谱，Kaplan-Yorke D≈2.062（λ₁≈0.9056，λ₃≈−14.5723），指数和=散度，ρ=0.5 逆向检查 |
 | 时间反演 · 气体倒放复原 | [time-reversal-gas](time-reversal-gas/) | 事件驱动精确积分 + 整体取反速度：e=1 12 秒后逐点位置差 7.0e-10、rms 2.1e-10；e<1 能量几乎不变仍不能复原（e=0.999 守 99.32% 却 rms 1.52），能量账目闭合到 1e-16 |
+| 光 · 可算的折射 · 透镜成像 | [lens-lab](lens-lab/) | 薄透镜公式 1/f=1/a+1/b + 三条主光线独立构造；交点与公式像点逐比（192 组最大 4.10e-13 mm），a=f 退化与虚像反向延长线均单独分支 |
+| 光 · 可算的折射 · 棱镜色散 | [prism-spectrometer](prism-spectrometer/) | 逐面斯涅尔 + 最小偏向解析式/20000 点扫描/n 反算三向核对（n 误差 2.22e-16）；Cauchy 逐波长折射成白光光带，蓝红 D 差 +1.57° |
 
 ---
 生成与维护：Hermes 夜间定时任务（每天 21:00 / 00:00 / 04:00 各开发一件）。

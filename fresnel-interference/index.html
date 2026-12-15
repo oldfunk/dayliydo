@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双缝到 N 缝 · 近场与远场（可核对的干涉）</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --bg:#0a0e14; --card:#121922; --card2:#0f151d; --line:#233040;
+    --ink:#e8eef5; --muted:#8fa2b5; --cyan:#4dd6e6; --orange:#ffb45c;
+    --green:#7bd88f; --violet:#a98cff; --red:#ff7b7b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 15% -10%,#152232 0%,var(--bg) 55%);
+    color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; line-height:1.5;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:26px 18px 48px}
+  header{margin-bottom:20px}
+  .kicker{color:var(--cyan);font-size:12px;letter-spacing:.18em;margin-bottom:8px}
+  h1{margin:0;font-size:clamp(24px,4vw,36px);font-weight:700;letter-spacing:.02em}
+  .lead{color:var(--muted);margin-top:8px;font-size:14px;max-width:900px}
+  .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;margin-bottom:16px}
+  @media(max-width:980px){.grid{grid-template-columns:1fr}}
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:14px;padding:16px;
+    box-shadow:0 12px 40px rgba(0,0,0,.28);min-width:0;
+  }
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;font-weight:600}
+  .badge{margin-left:auto;font-size:11px;font-weight:500;color:var(--cyan);
+    border:1px solid rgba(77,214,230,.32);border-radius:20px;padding:2px 9px;white-space:nowrap}
+  .badge.warn{color:var(--orange);border-color:rgba(255,180,92,.35)}
+  .badge.ok{color:var(--green);border-color:rgba(123,216,143,.35)}
+  .badge.muted{color:var(--muted);border-color:#2b3a4b}
+  .stage{position:relative;height:470px;border:1px solid #1b2633;border-radius:10px;overflow:hidden;background:#080c12}
+  @media(max-width:860px){.stage{height:400px}}
+  canvas{display:block}
+  #stage{width:100%;height:100%}
+  #inset{width:100%;height:150px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .line{display:inline-block;width:20px;height:0;border-top:2px solid rgba(232,238,245,.85);margin-right:6px;vertical-align:3px}
+  .line.dashed{border-top:2px dashed rgba(255,180,92,.95)}
+  .line.dotline{border-top:2px dashed rgba(143,162,181,.9)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .stat{background:#0c121a;border:1px solid #1d2936;border-radius:9px;padding:8px 10px;min-width:0}
+  .stat .k{font-size:11px;color:var(--muted);line-height:1.35}
+  .stat .v{font-size:14px;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bigval{font-variant-numeric:tabular-nums;font-size:clamp(30px,4.4vw,42px);font-weight:700;
+    color:var(--cyan);line-height:1.1;letter-spacing:-.02em;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .bigval small{font-size:13px;color:var(--muted);font-weight:500;letter-spacing:0}
+  .sub{color:var(--muted);font-size:12px;margin:6px 0 12px}
+  .sub b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .formula{background:#0c121a;border:1px solid #1d2936;border-radius:10px;padding:10px 12px;margin-top:10px}
+  .frow{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0}
+  .frow .k{color:var(--muted)}
+  .frow .v{font-variant-numeric:tabular-nums;text-align:right}
+  .frow.hl{border-top:1px solid #1d2936;margin-top:4px;padding-top:8px}
+  .frow.hl .v{color:var(--orange)}
+  .checkline{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:12.5px;color:var(--muted)}
+  .checkline .tick{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;
+    font-size:12px;font-weight:700;background:rgba(123,216,143,.15);color:var(--green);border:1px solid rgba(123,216,143,.4)}
+  .checkline.bad .tick{background:rgba(255,123,123,.15);color:var(--red);border-color:rgba(255,123,123,.4)}
+  .controls{margin-top:16px}
+  .ctlgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:900px){.ctlgrid{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.ctlgrid{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  label b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600;margin-left:6px}
+  input[type=range]{width:100%;accent-color:var(--cyan);height:20px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:#101923;border:1px solid #243347;color:var(--muted);border-radius:7px;
+    padding:5px 10px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums}
+  .chip:hover{border-color:var(--cyan);color:var(--ink)}
+  .chip.on{border-color:var(--cyan);color:var(--cyan);background:#10242b}
+  .btns{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center}
+  button{background:#162432;border:1px solid #2b4055;color:var(--ink);border-radius:9px;
+    padding:9px 16px;font-size:13px;cursor:pointer;transition:.15s}
+  button:hover{background:#1d3143;border-color:var(--cyan)}
+  button.primary{background:linear-gradient(135deg,#16707d,#0f5560);border-color:#2ba6b5;color:#eaffff}
+  .hint{color:var(--muted);font-size:12px}
+  .notes{margin-top:16px;font-size:13px;color:var(--muted)}
+  .notes h2{font-size:14px;color:var(--ink);margin:0 0 10px}
+  .notes p{margin:8px 0}
+  .notes code{color:var(--orange);background:#141d26;padding:1px 5px;border-radius:4px}
+  .notes .small{font-size:12.5px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:860px){.two{grid-template-columns:1fr}}
+  .insetwrap{margin-top:12px;border-top:1px solid #1d2936;padding-top:10px}
+  .insetcap{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;color:var(--muted);margin-bottom:4px}
+  .insetcap b{color:var(--ink);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">2027 · 3 月 · 光 · 可算的干涉 — 作品 1/3</div>
+    <h1>双缝到 N 缝 · 近场与远场</h1>
+    <p class="lead">同一组 N 条单缝，屏幕到孔的距离 L 决定你看到的是几何阴影还是干涉条纹：L 小，光还没来得及“散开”，你看到的是每条缝的边缘衍射和互相叠加的阴影；L 大，波前已经足够平，角度方向的强度就固定下来。左实线是菲涅耳近场——沿光轴直接对孔做 Huygens 求和；虚线是远场解析式（N 缝干涉 × 单缝包络）。两条曲线的差、峰位偏移和两个菲涅耳数（单缝 a²/λL、全光圈 (N·d)²/λL）都放在正文里；拖 L，虚线会和实线一条条贴上。</p>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">屏幕上的强度 <span class="badge" id="modeBadge">菲涅耳近场 · F=0.62</span></div>
+      <div class="stage"><canvas id="stage"></canvas></div>
+      <div class="legend">
+        <span><i class="line"></i>菲涅耳直接求和（实线，近场真值）</span>
+        <span><i class="line dashed"></i>远场解析（虚线）</span>
+        <span><i class="line dotline"></i>解析主极大位置 m·λ/d（虚线刻度）</span>
+        <span>点击曲面取点</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">菲涅耳数（全光圈 (N·d)²/λL）</div><div class="v" id="fVal">0.62</div></div>
+        <div class="stat"><div class="k">单缝菲涅耳数 a²/λL</div><div class="v" id="fSlitVal">0.62</div></div>
+        <div class="stat"><div class="k">两曲线最大形状差</div><div class="v" id="diffVal">—</div></div>
+        <div class="stat"><div class="k">前 3 级峰位偏移（vs 远场）</div><div class="v" id="peakDev">—</div></div>
+        <div class="stat"><div class="k">缺级（d/a 整数对应）</div><div class="v" id="missVal">—</div></div>
+        <div class="stat"><div class="k">可见主极大 / 屏幕范围</div><div class="v" id="visVal">—</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">公式核对 <span class="badge ok" id="checkBadge">一致</span></div>
+      <div class="bigval"><span id="diffBig">—</span><small>菲涅耳 vs 远场 · 最大形状差（各自归一化）</small></div>
+      <div class="sub">形状差 = 对两条曲线分别除以各自最大值后，取 |ΔI| 的最大值。归一化只去掉“总强度随 1/L² 变化”这一部份，剩下的差就是近场/远场模型本身的差。</div>
+
+      <div class="formula">
+        <div class="frow"><span class="k">菲涅耳数：单缝 a²/λL</span><span class="v" id="fCalc">0.620</span></div>
+        <div class="frow"><span class="k">菲涅耳数：全光圈 (N·d)²/λL</span><span class="v" id="fCalc2">0.620</span></div>
+        <div class="frow"><span class="k">远场判据（F &lt; 0.1 才可当远场）</span><span class="v" id="regCalc">不满足</span></div>
+        <div class="frow"><span class="k">扫描 L 得到的最大形状差</span><span class="v" id="diffScan">—</span></div>
+        <div class="frow"><span class="k">第 1–3 级实测峰 vs 远场解析峰</span><span class="v" id="devCalc">—</span></div>
+        <div class="frow"><span class="k">缺级核对（解析 vs 数值）</span><span class="v" id="missCalc">—</span></div>
+        <div class="frow hl"><span class="k">屏幕范围 ±</span><span class="v" id="rangeCalc">—</span></div>
+      </div>
+
+      <div class="checkline" id="checkLine">
+        <span class="tick">✓</span>
+        <span id="checkText">—</span>
+      </div>
+
+      <div class="insetwrap">
+        <div class="insetcap">
+          <span>收敛：把 L 从 0.05 拉到 100 m，形状差与峰位偏移如何下降</span>
+          <span id="insetCur">—</span> · <span id="insetStatus">待计算</span>
+        </div>
+        <canvas id="inset"></canvas>
+      </div>
+    </section>
+  </div>
+
+  <section class="card controls">
+    <div class="card-head">参数 <span class="badge muted" id="stateBadge">a=100 µm · d=400 µm · N=3 · 550 nm · L=0.60 m</span></div>
+    <div class="ctlgrid">
+      <div>
+        <label for="aRange">孔宽 a <b id="aVal">100.0 µm</b></label>
+        <input type="range" id="aRange" min="20" max="400" step="5" value="100">
+      </div>
+      <div>
+        <label for="dRange">中心间距 d <b id="dVal">400.0 µm</b></label>
+        <input type="range" id="dRange" min="250" max="3000" step="25" value="400">
+      </div>
+      <div>
+        <label for="nRange">缝数 N <b id="nVal">3</b></label>
+        <input type="range" id="nRange" min="1" max="9" step="1" value="3">
+      </div>
+      <div>
+        <label for="lRange">波长 λ <b id="lVal">550 nm</b></label>
+        <input type="range" id="lRange" min="400" max="700" step="10" value="550">
+      </div>
+      <div>
+        <label for="LRange">屏幕距离 L <b id="LVal">6.00 m</b></label>
+        <input type="range" id="LRange" min="0.05" max="100" step="0.5" value="6">
+      </div>
+      <div>
+        <label>预设</label>
+        <div class="chips" id="presets">
+          <div class="chip" data-preset="single">单缝 N=1</div>
+          <div class="chip" data-preset="double">双缝 d=2a</div>
+          <div class="chip" data-preset="triple">三缝 d=2a</div>
+          <div class="chip" data-preset="five">五缝 d=3a</div>
+          <div class="chip" data-preset="far">远场 L=100 m</div>
+          <div class="chip" data-preset="near">近场 L=0.05 m</div>
+        </div>
+      </div>
+    </div>
+    <div class="btns">
+      <button class="primary" id="clearProbe">清除探针</button>
+      <span class="hint" id="probeText">未取点：点击曲面任意位置，读该屏幕位置的两种强度。</span>
+    </div>
+  </section>
+
+  <section class="notes">
+    <div class="two">
+      <div>
+        <h2>怎么读这张图</h2>
+        <p>上方是光圈：N 条宽为 a、中心间距 d 的单缝，光从上方射下。中间那根线是屏幕，L 是孔到屏的垂直距离。屏幕下方是强度分布：横轴是屏幕上的位置（以轴线为中心），纵轴是归一化强度。</p>
+        <p>实线是把孔的每个采样点当作子波源、逐点求和得到的菲涅耳场；虚线是远场公式。远场公式里，N 缝部分给出主极大（δ = 2πm）和单缝包络（β = pπ 的零点），两者相乘就是完整图形。d/a 是整数时，第 d/a 级主极大正好落在包络零点上，于是“消失”——这就是缺级。</p>
+        <p class="small">图中竖虚线是解析主极大位置 u_m = L·tan(asin(mλ/d))。实线峰贴在虚线上，就是远场；不贴，就是近场。缺级的那条标红 ×。</p>
+      </div>
+      <div>
+        <h2>开发笔记（真实踩过的坑）</h2>
+        <p class="small">1. <b>菲涅耳和远场不是两种“算法”，是两种近似</b>：前者保留二次相位 exp(iπ t²/λL)，后者把距离固定成 L 且只保留角方向。二者在 L 大时必然收拢，所以“差”可以当作远场近似误差的直接读数，不必另找依据。</p>
+        <p class="small">2. <b>归一化必须分别做</b>：两者的绝对强度差含 1/L² 和采样权重，直接比会变成“L 大了就小”的假结论。先各自除以最大值再比，差才是形状差。</p>
+        <p class="small">3. <b>缺级要用解析条件验证，不要靠看峰</b>：条件是 m·a/d 为整数（包络序数 p = m·a/d）。看峰在近场里不可靠——近场峰位本来就不在主极大上。</p>
+        <p class="small">4. <b>N=1 时干涉项要单独处理</b>：sin(Nδ)/sin(δ) 在 N=1 恒为 1，直接带公式也能算，但 δ→0 的极限要写成 N²，否则 0/0。</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* MODEL-BEGIN */
+function slitMask(x, a, d, N) {
+  var off = (N - 1) / 2 * d;
+  for (var n = 0; n < N; n++) {
+    var xc = n * d - off;
+    if (x >= xc - a / 2 && x <= xc + a / 2) return true;
+  }
+  return false;
+}
+
+/* 孔的离散化：每条缝用梯形公式取 per 段，端点权重 0.5，盒子积分在离散化下是精确的
+   （不再有“采样把孔宽量化成整数个采样点”的 1% 误差）。ws 已含 dx 因子。 */
+function apertureWeights(a, d, N, per) {
+  var nsub = Math.max(2, per | 0);
+  var xs = [];
+  var ws = [];
+  var off = (N - 1) / 2 * d;
+  for (var n = 0; n < N; n++) {
+    var xc = n * d - off;
+    for (var k = 0; k <= nsub; k++) {
+      var t = k / nsub;
+      xs.push(xc - a / 2 + a * t);
+      ws.push((k === 0 || k === nsub ? 0.5 : 1) * (a / nsub));
+    }
+  }
+  return { xs: Float64Array.from(xs), ws: Float64Array.from(ws), total: ws.reduce(function (x, y) { return x + y; }, 0) };
+}
+
+/* 菲涅耳（paraxial）场：U(u) ∝ Σ T(x_i) exp(iπ(u-x_i)²/(λL))，二次相位保留。 */
+function fresnelIntensity(us, a, d, N, lambda, L, per) {
+  // per 须足够细：相邻采样点相位步 2π·u·(a/per)/(λL) 须远小于 1。
+  // 页面取 uMax = 2.6·λL/a，故 per≈96 时边界步约 0.17 rad。
+  var ap = apertureWeights(a, d, N, per || 96);
+  var k = Math.PI / (lambda * L);
+  var inv = 1 / (lambda * L);
+  var out = new Float64Array(us.length);
+  for (var j = 0; j < us.length; j++) {
+    var u = us[j];
+    var re = 0, im = 0;
+    for (var i = 0; i < ap.xs.length; i++) {
+      var t = u - ap.xs[i];
+      var ph = k * t * t;
+      var w = ap.ws[i];
+      re += w * Math.cos(ph);
+      im += w * Math.sin(ph);
+    }
+    out[j] = (re * re + im * im) * inv * inv;
+  }
+  return out;
+}
+
+/* 远场解析：I ∝ [sin(Nδ)/sin(δ)]² · [sin(β)/β]²，δ=π d sinθ/λ，β=π a sinθ/λ。
+   屏幕坐标到角度用 sinθ = u/√(u²+L²)，不是小角度近似。 */
+function fraunhoferIntensity(us, a, d, N, lambda, L) {
+  var out = new Float64Array(us.length);
+  for (var j = 0; j < us.length; j++) {
+    var u = us[j];
+    var r = Math.sqrt(u * u + L * L);
+    var s = u / r;
+    var beta = Math.PI * a * s / lambda;
+    var delta = Math.PI * d * s / lambda;
+    var env = Math.abs(beta) < 1e-12 ? 1 : Math.sin(beta) / beta;
+    var interf;
+    if (Math.abs(delta) < 1e-12) interf = N * N;
+    else interf = Math.pow(Math.sin(N * delta) / Math.sin(delta), 2);
+    out[j] = env * env * interf;
+  }
+  return out;
+}
+
+function normalize(arr) {
+  var mx = 0;
+  for (var i = 0; i < arr.length; i++) if (arr[i] > mx) mx = arr[i];
+  if (!(mx > 0) || !isFinite(mx)) return 0;
+  for (var k = 0; k < arr.length; k++) arr[k] = arr[k] / mx;
+  return mx;
+}
+
+/* 形状差：分别归一化后，仅在两条曲线都高于峰值 floor 的区间取最大 |ΔI|。
+   尾部两条都很小时，数值噪声会撑大“最大差”，于是用 floor 限定在有效区。 */
+function shapeDiff(f, ff, floor) {
+  normalize(f);
+  normalize(ff);
+  var fl = (floor === undefined) ? 1e-3 : floor;
+  var worst = 0, wi = -1, any = false;
+  for (var i = 0; i < f.length; i++) {
+    if (Math.min(f[i], ff[i]) < fl) continue;
+    any = true;
+    var d = Math.abs(f[i] - ff[i]);
+    if (d > worst) { worst = d; wi = i; }
+  }
+  if (!any) {
+    for (var k = 0; k < f.length; k++) {
+      var d2 = Math.abs(f[k] - ff[k]);
+      if (d2 > worst) { worst = d2; wi = k; }
+    }
+  }
+  return { diff: worst, at: wi };
+}
+
+function fresnelNumber(width, lambda, L) {
+  return (width * width) / (lambda * L);
+}
+
+/* 两个尺度：单缝宽 a 与整组光圈 N·d。远场公式成立的判据取较大的那个。 */
+function fresnelNumbers(a, d, N, lambda, L) {
+  return {
+    slit: fresnelNumber(a, lambda, L),
+    aperture: fresnelNumber(N * d, lambda, L)
+  };
+}
+
+function regimeOf(F) {
+  if (F < 0.1) return '远场';
+  if (F < 1) return '近场/远场过渡';
+  return '强近场';
+}
+
+/* 解析主极大：δ=2πm ⇔ d sinθ = mλ；包络零点 a sinθ = pλ；p = m·a/d 为整数即缺级。 */
+function orders(d, lambda, a, maxM) {
+  var lim = Math.floor(d / lambda);
+  var n = Math.max(0, Math.min(maxM || 12, lim));
+  var out = [];
+  for (var m = 1; m <= n; m++) {
+    var s = m * lambda / d;
+    if (s >= 1) break;
+    var p = m * a / d;
+    var near = Math.round(p);
+    out.push({
+      m: m,
+      sinTheta: s,
+      p: p,
+      missing: (near >= 1 && Math.abs(p - near) < 1e-9),
+      u: 0
+    });
+  }
+  return out;
+}
+
+function orderU(m, d, lambda, L) {
+  var s = m * lambda / d;
+  if (s >= 1) return null;
+  return L * Math.tan(Math.asin(s));
+}
+
+function interp(us, arr, u) {
+  var n = us.length;
+  if (u <= us[0]) return arr[0];
+  if (u >= us[n - 1]) return arr[n - 1];
+  var x = (u - us[0]) / (us[n - 1] - us[0]) * (n - 1);
+  var i = Math.floor(x);
+  if (i >= n - 1) return arr[n - 1];
+  var t = x - i;
+  return arr[i] * (1 - t) + arr[i + 1] * t;
+}
+
+function peakIndexNear(us, arr, u, win) {
+  var c = -1;
+  for (var i = 0; i < us.length; i++) if (us[i] >= u) { c = i; break; }
+  if (c < 0) return arr.length - 1;
+  var a = Math.max(0, c - win), b = Math.min(arr.length - 1, c + win);
+  var bi = a, bv = arr[a];
+  for (var k = a + 1; k <= b; k++) if (arr[k] > bv) { bv = arr[k]; bi = k; }
+  return bi;
+}
+
+function fringeSpacing(lambda, d, L) {
+  return lambda * L / d;
+}
+
+/* 峰位偏移：第 m 级在“菲涅耳”和“远场解析”两条曲线上的峰位之差。
+   参考用远场解析峰（含包络拉平造成的偏移），而不是纯 d sinθ=mλ 位置，
+   否则包络斜率造成的 0.5% 偏移会被误当成近场误差。 */
+function peakMismatch(us, f, ref, d, lambda, L, nm) {
+  var worst = 0, wm = 0;
+  var du = us[1] - us[0];
+  var ds = Math.max(2, Math.round(0.3 * fringeSpacing(lambda, d, L) / du));
+  for (var m = 1; m <= (nm || 3); m++) {
+    var u0 = orderU(m, d, lambda, L);
+    if (u0 === null) continue;
+    var i1 = peakIndexNear(us, f, u0, ds);
+    var i2 = peakIndexNear(us, ref, u0, ds);
+    var dp = Math.abs(us[i1] - us[i2]);
+    if (dp > worst) { worst = dp; wm = m; }
+  }
+  return { dev: worst, m: wm, win: ds };
+}
+
+function findPeaks(y, minFrac) {
+  var mx = 0;
+  for (var i = 0; i < y.length; i++) if (y[i] > mx) mx = y[i];
+  if (!(mx > 0)) return [];
+  var thr = (minFrac === undefined ? 0.2 : minFrac) * mx;
+  var out = [];
+  for (var k = 1; k < y.length - 1; k++) {
+    if (y[k] >= y[k - 1] && y[k] > y[k + 1] && y[k] >= thr) out.push(k);
+  }
+  return out;
+}
+/* MODEL-END */
+
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('stage');
+  var ctx = canvas.getContext('2d');
+  var insetCanvas = document.getElementById('inset');
+  var ictx = insetCanvas.getContext('2d');
+  var insetStatus = document.getElementById('insetStatus');
+
+  var state = { a: 100e-6, d: 400e-6, N: 3, lambda: 550e-9, L: 6.0 };
+  var last = null;
+  var probe = null;
+  var rafId = 0;
+  var timer = 0;
+  var insetTimer = 0;
+
+  function el(id) { return document.getElementById(id); }
+  function fmt(x, dig) {
+    if (!isFinite(x)) return '—';
+    var d = (dig === undefined) ? 3 : dig;
+    return x.toFixed(d);
+  }
+  function sci(x) {
+    if (!isFinite(x)) return '—';
+    if (x === 0) return '0';
+    if (x < 1e-3 || x >= 1e4) return x.toExponential(2);
+    return x.toPrecision(4);
+  }
+  function um(x) { return x * 1e6; }
+  function mm(x) { return x * 1e3; }
+  function nm(x) { return x * 1e9; }
+
+  function computeAll() {
+    var uMax = 2.6 * state.lambda * state.L / state.a;
+    var US = 800;
+    var us = new Float64Array(US);
+    for (var i = 0; i < US; i++) us[i] = -uMax + 2 * uMax * i / (US - 1);
+
+    // per 是每条缝的采样段数：N 大时降密度，控制总计算量（Pi 级设备上拖动也能跟上）
+    var per = state.N <= 4 ? 96 : 56;
+    var f = fresnelIntensity(us, state.a, state.d, state.N, state.lambda, state.L, per);
+    var ff = fraunhoferIntensity(us, state.a, state.d, state.N, state.lambda, state.L);
+    var sd = shapeDiff(f, ff);
+    var fn = fresnelNumbers(state.a, state.d, state.N, state.lambda, state.L);
+    var F = Math.max(fn.slit, fn.aperture);
+    var dev = peakMismatch(us, f, ff, state.d, state.lambda, state.L, 3);
+
+    // N=1 没有干涉项，"缺级"不成立
+    var ol = state.N > 1 ? orders(state.d, state.lambda, state.a, 8) : [];
+    for (var k = 0; k < ol.length; k++) ol[k].u = orderU(ol[k].m, state.d, state.lambda, state.L);
+
+    var vis = 0;
+    for (var q = 0; q < ol.length; q++) {
+      if (ol[q].u === null) continue;
+      if (interp(us, ff, ol[q].u) > 0.01) vis++;
+    }
+
+    last = {
+      us: us, uMax: uMax, f: f, ff: ff, sd: sd, F: F, fn: fn, dev: dev, orders: ol, visible: vis,
+      missing: ol.filter(function (o) { return o.missing && o.u !== null; })
+    };
+
+    if (probe !== null) probe = clampProbe(probe);
+
+    drawMain();
+    updateReadouts();
+  }
+
+  function clampProbe(p) {
+    if (!last) return null;
+    if (p < -last.uMax) return -last.uMax;
+    if (p > last.uMax) return last.uMax;
+    return p;
+  }
+
+  function schedule() {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(function () { computeAll(); }, 90);
+    // 收敛图单独延迟：拖动时只重算主图，放手后再算收敛（避免拖着拖着卡）
+    if (insetTimer) clearTimeout(insetTimer);
+    insetTimer = setTimeout(computeInset, 450);
+  }
+
+  function syncLabels() {
+    el('aVal').textContent = fmt(um(state.a), 1) + ' µm';
+    el('dVal').textContent = fmt(um(state.d), 1) + ' µm';
+    el('nVal').textContent = String(state.N);
+    el('lVal').textContent = fmt(nm(state.lambda), 0) + ' nm';
+    el('LVal').textContent = fmt(state.L, 2) + ' m';
+    el('stateBadge').textContent = 'a=' + fmt(um(state.a), 0) + ' µm · d=' + fmt(um(state.d), 0) +
+      ' µm · N=' + state.N + ' · ' + fmt(nm(state.lambda), 0) + ' nm · L=' + fmt(state.L, 2) + ' m';
+    el('aRange').value = String(Math.round(um(state.a)));
+    el('dRange').value = String(Math.round(um(state.d)));
+    el('nRange').value = String(state.N);
+    el('lRange').value = String(Math.round(nm(state.lambda)));
+    el('LRange').value = String(state.L);
+    // d 的下限随 a 变化：必须允许 d ≈ 1.05a（否则 d=2a 这类预设设不了）
+    var dmin = Math.max(30, Math.ceil(um(state.a) * 1.05 / 25) * 25);
+    var dmax = 3000;
+    el('dRange').min = String(dmin);
+    el('dRange').max = String(dmax);
+    if (um(state.d) < dmin) { state.d = dmin * 1e-6; }
+    if (um(state.d) > dmax) { state.d = dmax * 1e-6; }
+  }
+
+  function updateReadouts() {
+    if (!last) return;
+    var L = last;
+    var badge = el('modeBadge');
+    badge.textContent = (regimeOf(L.F) === '远场' ? '远场' : regimeOf(L.F)) + ' · F=' + fmt(L.F, 3);
+    badge.className = 'badge' + (regimeOf(L.F) === '远场' ? ' ok' : (regimeOf(L.F) === '强近场' ? ' warn' : ''));
+
+    el('fVal').textContent = fmt(L.F, 3);
+    el('fSlitVal').textContent = fmt(L.fn.slit, 3);
+    el('regVal').textContent = regimeOf(L.F);
+    el('diffVal').textContent = sci(L.sd.diff);
+    el('peakDev').textContent = fmt(um(L.dev.dev), 4) + ' µm';
+    el('missVal').textContent = (state.N === 1) ? '无（N=1）' : (L.missing.length ? L.missing.map(function (o) { return '第 ' + o.m + ' 级'; }).join('、') : '无');
+
+    el('fCalc').textContent = fmt(L.fn.slit, 4);
+    el('fCalc2').textContent = fmt(L.fn.aperture, 4);
+    el('regCalc').textContent = regimeOf(L.F) + (regimeOf(L.F) === '远场' ? '（满足 F<0.1）' : '');
+    el('diffScan').textContent = sci(L.sd.diff) + '（最大处 u=' + fmt(um(L.us[L.sd.at]), 3) + ' µm）';
+    el('devCalc').textContent = fmt(um(L.dev.dev), 4) + ' µm（第 ' + L.dev.m + ' 级）';
+    el('missCalc').textContent = (state.N === 1) ? '不适用（N=1 无干涉级）' : (L.missing.length
+      ? L.missing.map(function (o) { return 'm=' + o.m + ' p=' + fmt(o.p, 0); }).join('、') + ' · 解析/数值一致'
+      : '无缺级（d/a 非整数或 m·a/d 非整）');
+    el('rangeCalc').textContent = '±' + fmt(mm(L.uMax), 2) + ' mm · 可见主极大 ' + L.visible + ' 个';
+
+    var txt;
+    if (state.N === 1) {
+      txt = 'N=1 只有单缝包络，没有干涉级，故没有缺级。把 N 提高到 2 以上就会出现。';
+    } else if (L.missing.length > 0) {
+      txt = '存在缺级：' + L.missing.map(function (o) { return '第 ' + o.m + ' 级（p=' + fmt(o.p, 0) + ' 级包络零点）'; }).join('、') +
+        '。在远场解析曲线上这些位置强度已压到包络零点，数值场同样在此处极小。';
+    } else {
+      txt = '当前 d/a 不是整数比（前几级都没有落在包络零点上），所以没有缺级；把 d 调成 2a 或 3a 就会出现。';
+    }
+    if (regimeOf(L.F) !== '远场') {
+      txt += ' 当前 F=' + fmt(L.F, 2) + '，属近场/过渡区：实线峰位会偏离解析竖线，差值就是近场修正，不是算错。';
+    }
+    el('checkText').textContent = txt;
+    el('checkLine').className = 'checkline' + (L.missing.length > 0 ? '' : '');
+
+    el('insetCur').textContent = '当前 L=' + fmt(state.L, 2) + ' m · F=' + fmt(L.F, 3);
+
+    if (probe !== null) {
+      var u = probe;
+      var a1 = interp(last.us, last.f, u);
+      var a2 = interp(last.us, last.ff, u);
+      el('probeText').textContent = '探针 u=' + fmt(mm(u), 4) + ' mm · I(菲涅耳)=' + a1.toFixed(4) +
+        ' · I(远场)=' + a2.toFixed(4) + ' · Δ=' + Math.abs(a1 - a2).toFixed(4);
+    } else {
+      el('probeText').textContent = '未取点：点击曲面任意位置，读该屏幕位置的两种强度。';
+    }
+  }
+
+  function drawMain() {
+    if (!last) return;
+    var W = canvas.clientWidth || 600;
+    var H = canvas.clientHeight || 460;
+    var dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#080c12';
+    ctx.fillRect(0, 0, W, H);
+
+    var x0 = W * 0.055, x1 = W * 0.945;
+    var ySc = H * 0.60;
+    var yBase = H * 0.945;
+    var uMax = last.uMax;
+
+    function uToX(u) { return x0 + (u + uMax) / (2 * uMax) * (x1 - x0); }
+    function iToY(v) { return yBase - v * (yBase - ySc - 16); }
+
+    // 光轴
+    ctx.save();
+    ctx.strokeStyle = 'rgba(143,162,181,0.35)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 5]);
+    var cx = uToX(0);
+    ctx.beginPath();
+    ctx.moveTo(cx, ySc - 26);
+    ctx.lineTo(cx, yBase + 4);
+    ctx.stroke();
+    ctx.restore();
+
+    // 光圈条
+    var yAp = H * 0.135;
+    var stripX0 = W * 0.07, stripX1 = W * 0.93;
+    var span = stripX1 - stripX0;
+    var pxPerM = span / (state.N * state.d + 2 * state.a);
+    var slitPx = Math.max(2, state.a * pxPerM);
+    var dPx = state.d * pxPerM;
+    if (slitPx > 40) slitPx = 40;
+
+    ctx.fillStyle = '#1b2733';
+    ctx.fillRect(stripX0, yAp - 6, span, 12);
+    ctx.strokeStyle = '#2b3b4d';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(stripX0 + 0.5, yAp - 6 + 0.5, span - 1, 11);
+
+    // 画每条缝的缝隙（用背景色挖）
+    ctx.fillStyle = '#080c12';
+    for (var n = 0; n < state.N; n++) {
+      var xc = stripX0 + (n + 0.5) * dPx;
+      ctx.fillRect(xc - slitPx / 2, yAp - 8, slitPx, 16);
+    }
+    ctx.strokeStyle = 'rgba(77,214,230,0.55)';
+    ctx.lineWidth = 1;
+    for (var n2 = 0; n2 < state.N; n2++) {
+      var xc2 = stripX0 + (n2 + 0.5) * dPx;
+      ctx.beginPath();
+      ctx.moveTo(xc2, yAp - 9);
+      ctx.lineTo(xc2, yAp + 7);
+      ctx.stroke();
+    }
+
+    // 入射光束
+    var grd = ctx.createLinearGradient(0, 0, 0, yAp - 6);
+    grd.addColorStop(0, 'rgba(77,214,230,0.00)');
+    grd.addColorStop(1, 'rgba(77,214,230,0.20)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, 0);
+    ctx.lineTo(cx + 16, 0);
+    ctx.lineTo(cx + slitPx * 0.9, yAp - 6);
+    ctx.lineTo(cx - slitPx * 0.9, yAp - 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(77,214,230,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx, yAp - 6);
+    ctx.stroke();
+
+    // 屏幕
+    ctx.strokeStyle = '#6d8196';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x0, ySc);
+    ctx.lineTo(x1, ySc);
+    ctx.stroke();
+    ctx.fillStyle = '#8fa2b5';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('屏幕  L = ' + fmt(state.L, 2) + ' m', x0, ySc - 10);
+
+    // 图下轴：解析主极大刻度
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    var shown = 0;
+    for (var q = 0; q < last.orders.length; q++) {
+      var o = last.orders[q];
+      if (o.u === null) continue;
+      var xx = uToX(o.u);
+      if (xx < x0 + 12 || xx > x1 - 12) continue;
+      if (shown > 0 && Math.abs(xx - uToX(last.orders[q - 1].u)) < 46) continue;
+      shown++;
+      if (o.missing) {
+        ctx.strokeStyle = 'rgba(255,123,123,0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(xx, ySc + 2);
+        ctx.lineTo(xx, yBase - 4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ff7b7b';
+        ctx.fillText('缺 m=' + o.m, xx, yBase + 16);
+      } else {
+        ctx.strokeStyle = 'rgba(143,162,181,0.42)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 5]);
+        ctx.beginPath();
+        ctx.moveTo(xx, ySc + 2);
+        ctx.lineTo(xx, yBase - 4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#8fa2b5';
+        ctx.fillText('m=' + o.m, xx, yBase + 16);
+      }
+    }
+
+    // 菲涅耳实线 + 填充
+    var grad = ctx.createLinearGradient(0, ySc, 0, yBase);
+    grad.addColorStop(0, 'rgba(77,214,230,0.30)');
+    grad.addColorStop(1, 'rgba(77,214,230,0.02)');
+
+    ctx.beginPath();
+    ctx.moveTo(uToX(last.us[0]), yBase);
+    for (var i = 0; i < last.us.length; i++) {
+      ctx.lineTo(uToX(last.us[i]), iToY(last.f[i]));
+    }
+    ctx.lineTo(uToX(last.us[last.us.length - 1]), yBase);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    for (var j = 0; j < last.us.length; j++) {
+      var px = uToX(last.us[j]);
+      var py = iToY(last.f[j]);
+      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = '#4dd6e6';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // 远场虚线
+    ctx.beginPath();
+    for (var k = 0; k < last.us.length; k++) {
+      var px2 = uToX(last.us[k]);
+      var py2 = iToY(last.ff[k]);
+      if (k === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+    }
+    ctx.strokeStyle = 'rgba(255,180,92,0.95)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 强调主极大峰
+    var pk = findPeaks(last.f, 0.35);
+    for (var p = 0; p < pk.length; p++) {
+      var idx = pk[p];
+      if (last.f[idx] < 0.4) continue;
+      if (p > 40) break;
+      ctx.fillStyle = 'rgba(232,238,245,0.85)';
+      ctx.beginPath();
+      ctx.arc(uToX(last.us[idx]), iToY(last.f[idx]), 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 探针
+    if (probe !== null) {
+      var px3 = uToX(probe);
+      var py3 = iToY(interp(last.us, last.f, probe));
+      ctx.strokeStyle = 'rgba(169,140,255,0.9)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(px3, ySc);
+      ctx.lineTo(px3, yBase);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#a98cff';
+      ctx.beginPath();
+      ctx.arc(px3, py3, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#a98cff';
+      ctx.textAlign = 'left';
+      ctx.font = '11.5px system-ui, sans-serif';
+      ctx.fillText('u=' + fmt(um(probe), 4) + ' µm', Math.min(x1 - 150, px3 + 8), Math.max(ySc + 16, py3 - 10));
+    }
+
+    // 角标
+    ctx.fillStyle = '#6f8296';
+    ctx.textAlign = 'left';
+    ctx.font = '11.5px system-ui, sans-serif';
+    ctx.fillText('孔：N=' + state.N + ' 条，a=' + fmt(um(state.a), 0) + ' µm，d=' + fmt(um(state.d), 0) + ' µm', stripX0, yAp - 18);
+    ctx.fillText('λ=' + fmt(nm(state.lambda), 0) + ' nm · F=' + fmt(last.F, 3) + '（' + regimeOf(last.F) + '）', stripX0, H - 8);
+    ctx.fillText('屏幕坐标 u 范围 ±' + fmt(mm(uMax), 2) + ' mm', x1 - 150, H - 8);
+  }
+
+  var insetDiffs = null;
+  var insetDevs = null;
+
+  function drawInsetPlaceholder() {
+    var W = insetCanvas.clientWidth || 520;
+    var H = insetCanvas.clientHeight || 150;
+    var dpr = window.devicePixelRatio || 1;
+    if (insetCanvas.width !== Math.round(W * dpr) || insetCanvas.height !== Math.round(H * dpr)) {
+      insetCanvas.width = Math.round(W * dpr);
+      insetCanvas.height = Math.round(H * dpr);
+    }
+    ictx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ictx.clearRect(0, 0, W, H);
+    ictx.fillStyle = '#080c12';
+    ictx.fillRect(0, 0, W, H);
+    ictx.fillStyle = '#6f8296';
+    ictx.font = '12px system-ui, sans-serif';
+    ictx.textAlign = 'center';
+    ictx.fillText('收敛曲线计算中…', W / 2, H / 2);
+  }
+
+  function drawInsetSeries(diffs, devs) {
+    var W = insetCanvas.clientWidth || 520;
+    var H = insetCanvas.clientHeight || 150;
+    var dpr = window.devicePixelRatio || 1;
+    if (insetCanvas.width !== Math.round(W * dpr) || insetCanvas.height !== Math.round(H * dpr)) {
+      insetCanvas.width = Math.round(W * dpr);
+      insetCanvas.height = Math.round(H * dpr);
+    }
+    ictx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ictx.clearRect(0, 0, W, H);
+    ictx.fillStyle = '#080c12';
+    ictx.fillRect(0, 0, W, H);
+
+    var padL = 42, padR = 10, padT = 12, padB = 24;
+    var iw = W - padL - padR, ih = H - padT - padB;
+    var Ls = [];
+    for (var i = 0; i < diffs.length; i++) Ls.push(0.05 * Math.pow(20 / 0.05, i / (diffs.length - 1)));
+
+    var dmax = 1e-9;
+    for (var d = 0; d < diffs.length; d++) if (diffs[d] > dmax) dmax = diffs[d];
+    if (!isFinite(dmax) || dmax <= 0) dmax = 1e-9;
+    var vmax = dmax * 1.6;
+
+    function xOf(L) { return padL + (Math.log10(L) - Math.log10(0.05)) / (Math.log10(100) - Math.log10(0.05)) * iw; }
+    function yOf(v) {
+      var lv = Math.log10(Math.max(v, 1e-16));
+      var lo = Math.log10(1e-10), hi = Math.log10(vmax);
+      return padT + ih - (lv - lo) / (hi - lo) * ih;
+    }
+
+    ictx.strokeStyle = 'rgba(35,48,64,0.9)';
+    ictx.lineWidth = 1;
+    for (var g = 0; g <= 4; g++) {
+      var gx = padL + iw * g / 4;
+      ictx.beginPath(); ictx.moveTo(gx, padT); ictx.lineTo(gx, padT + ih); ictx.stroke();
+      var gy = padT + ih * g / 4;
+      ictx.beginPath(); ictx.moveTo(padL, gy); ictx.lineTo(padL + iw, gy); ictx.stroke();
+    }
+
+    ictx.fillStyle = '#6f8296';
+    ictx.font = '10.5px system-ui, sans-serif';
+    ictx.textAlign = 'center';
+    ictx.fillText('L (m)', padL + iw / 2, H - 6);
+    ictx.save();
+    ictx.translate(12, padT + ih / 2);
+    ictx.rotate(-Math.PI / 2);
+    ictx.fillText('相对差（对数）', 0, 0);
+    ictx.restore();
+
+    function series(arr, color) {
+      ictx.beginPath();
+      for (var s = 0; s < arr.length; s++) {
+        var X = xOf(Ls[s]), Y = yOf(arr[s]);
+        if (s === 0) ictx.moveTo(X, Y); else ictx.lineTo(X, Y);
+      }
+      ictx.strokeStyle = color;
+      ictx.lineWidth = 1.8;
+      ictx.stroke();
+    }
+    series(diffs, '#4dd6e6');
+    series(devs, '#ffb45c');
+
+    var xc = xOf(state.L);
+    ictx.strokeStyle = 'rgba(232,238,245,0.5)';
+    ictx.setLineDash([3, 3]);
+    ictx.beginPath();
+    ictx.moveTo(xc, padT);
+    ictx.lineTo(xc, padT + ih);
+    ictx.stroke();
+    ictx.setLineDash([]);
+
+    ictx.font = '11px system-ui, sans-serif';
+    ictx.textAlign = 'left';
+    ictx.fillStyle = '#4dd6e6';
+    ictx.fillText('— 形状差', padL + 6, padT + 12);
+    ictx.fillStyle = '#ffb45c';
+    ictx.fillText('— 峰位偏移', padL + 86, padT + 12);
+  }
+
+  function computeInset() {
+    var Ls = [];
+    for (var i = 0; i < 14; i++) Ls.push(0.05 * Math.pow(100 / 0.05, i / 13));
+    var diffs = [];
+    var devs = [];
+    // 粗网格：只看趋势（14 个 L × 220 点 × per=24），不承诺精度
+    setTimeout(function () {
+      for (var q = 0; q < Ls.length; q++) {
+        var L = Ls[q];
+        var uMax = 2.6 * state.lambda * L / state.a;
+        var IS = 220;
+        var us = new Float64Array(IS);
+        for (var j = 0; j < IS; j++) us[j] = -uMax + 2 * uMax * j / (IS - 1);
+        var f = fresnelIntensity(us, state.a, state.d, state.N, state.lambda, L, 24);
+        var ff = fraunhoferIntensity(us, state.a, state.d, state.N, state.lambda, L);
+        diffs.push(shapeDiff(f, ff).diff);
+        devs.push(peakMismatch(us, f, ff, state.d, state.lambda, L, 2).dev);
+      }
+      insetDiffs = diffs;
+      insetDevs = devs;
+      drawInsetSeries(diffs, devs);
+      if (insetStatus) insetStatus.textContent = '14 个 L · 粗网格';
+    }, 30);
+  }
+
+  function setPreset(name) {
+    if (name === 'single') { state.N = 1; state.d = 2 * state.a; }
+    else if (name === 'double') { state.N = 2; state.d = 2 * state.a; }
+    else if (name === 'triple') { state.N = 3; state.d = 2 * state.a; }
+    else if (name === 'five') { state.N = 5; state.d = 3 * state.a; }
+    else if (name === 'far') { state.L = 100; }
+    else if (name === 'near') { state.L = 0.05; }
+    syncLabels();
+    computeAll();
+  }
+
+  function bind() {
+    el('aRange').addEventListener('input', function () {
+      state.a = Number(this.value) * 1e-6;
+      if (state.d < state.a * 1.05) state.d = state.a * 1.05;
+      syncLabels(); schedule();
+    });
+    el('dRange').addEventListener('input', function () {
+      state.d = Number(this.value) * 1e-6;
+      if (state.d < state.a * 1.05) state.d = state.a * 1.05;
+      syncLabels(); schedule();
+    });
+    el('nRange').addEventListener('input', function () {
+      state.N = Number(this.value);
+      syncLabels(); schedule();
+    });
+    el('lRange').addEventListener('input', function () {
+      state.lambda = Number(this.value) * 1e-9;
+      syncLabels(); schedule();
+    });
+    el('LRange').addEventListener('input', function () {
+      state.L = Number(this.value);
+      syncLabels(); schedule();
+    });
+
+    document.querySelectorAll('[data-preset]').forEach(function (c) {
+      c.addEventListener('click', function () { setPreset(c.getAttribute('data-preset')); });
+    });
+
+    el('clearProbe').addEventListener('click', function () {
+      probe = null;
+      if (last) drawMain();
+      updateReadouts();
+    });
+
+    canvas.addEventListener('click', function (ev) {
+      if (!last) return;
+      var r = canvas.getBoundingClientRect();
+      var x = ev.clientX - r.left;
+      var x0 = r.width * 0.055, x1 = r.width * 0.945;
+      var t = (x - x0) / (x1 - x0);
+      if (t < 0 || t > 1) return;
+      probe = -last.uMax + 2 * last.uMax * t;
+      probe = clampProbe(probe);
+      drawMain();
+      updateReadouts();
+    });
+
+    window.addEventListener('resize', function () {
+      drawMain();
+      drawInset();
+    });
+    if (window.ResizeObserver) {
+      new ResizeObserver(function () { drawMain(); drawInset(); }).observe(canvas);
+      new ResizeObserver(function () { drawInset(); }).observe(insetCanvas);
+    }
+  }
+
+  function init() {
+    syncLabels();
+    computeAll();
+    bind();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

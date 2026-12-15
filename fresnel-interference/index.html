@@ -885,6 +885,7 @@ function findPeaks(y, minFrac) {
   }
 
   function computeInset() {
+    drawInsetPlaceholder(); // 先显示"计算中…"，再算（拖动/resize 时有明确反馈）
     var Ls = [];
     for (var i = 0; i < 14; i++) Ls.push(0.05 * Math.pow(100 / 0.05, i / 13));
     var diffs = [];
@@ -980,6 +981,7 @@ function findPeaks(y, minFrac) {
   function init() {
     syncLabels();
     computeAll();
+    computeInset(); // 首屏即给收敛图（内部 30ms 后算，不阻塞首帧）
     bind();
   }
 

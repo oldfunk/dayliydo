@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>管道共振 · 驻波与共振频率（可核对的测频）</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --bg:#0a0e14; --card:#121922; --card2:#0f151d; --line:#233040;
+    --ink:#e8eef5; --muted:#8fa2b5; --cyan:#4dd6e6; --orange:#ffb45c;
+    --green:#7bd88f; --violet:#a98cff; --red:#ff7b7b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 15% -10%,#152232 0%,var(--bg) 55%);
+    color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; line-height:1.5;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:26px 18px 48px}
+  header{margin-bottom:18px}
+  .kicker{color:var(--cyan);font-size:12px;letter-spacing:.18em;margin-bottom:8px}
+  h1{margin:0;font-size:clamp(24px,4vw,36px);font-weight:700;letter-spacing:.02em}
+  .lead{color:var(--muted);margin-top:8px;font-size:14px;max-width:920px}
+  .lead b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;align-items:start}
+  @media(max-width:1020px){.grid{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:14px;padding:16px;
+    box-shadow:0 12px 40px rgba(0,0,0,.28);min-width:0;
+  }
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;font-weight:600}
+  .badge{margin-left:auto;font-size:11px;font-weight:500;color:var(--cyan);
+    border:1px solid rgba(77,214,230,.32);border-radius:20px;padding:2px 9px;white-space:nowrap}
+  .badge.warn{color:var(--orange);border-color:rgba(255,180,92,.35)}
+  .badge.ok{color:var(--green);border-color:rgba(123,216,143,.35)}
+  .badge.muted{color:var(--muted);border-color:#2b3a4b}
+  canvas{display:block;width:100%;height:440px}
+  #stage{height:440px}
+  #compare{height:400px}
+  #spectrum{height:330px}
+  @media(max-width:860px){#stage,#compare,#spectrum{height:340px}}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .dot.cyan{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .dot.orange{background:var(--orange);box-shadow:0 0 10px var(--orange)}
+  .dot.green{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .line{display:inline-block;width:20px;height:0;border-top:2px solid rgba(232,238,245,.85);margin-right:6px;vertical-align:3px}
+  .line.dashed{border-top:2px dashed rgba(255,180,92,.9)}
+  .hint{color:var(--muted);font-size:12px;margin-top:10px}
+  .hint b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
+  .stat{background:#0c121a;border:1px solid #1d2936;border-radius:9px;padding:8px 10px;min-width:0}
+  .stat .k{font-size:11px;color:var(--muted);line-height:1.35}
+  .stat .v{font-size:14px;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bigrow{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:2px}
+  .bigval{font-variant-numeric:tabular-nums;font-size:clamp(28px,4vw,40px);font-weight:700;
+    color:var(--cyan);line-height:1.1;letter-spacing:-.02em;display:flex;align-items:baseline;gap:8px}
+  .bigval.orange{color:var(--orange)}
+  .bigval small{font-size:13px;color:var(--muted);font-weight:500;letter-spacing:0}
+  .sub{color:var(--muted);font-size:12.5px;margin:8px 0 0}
+  .sub b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .formula{background:#0c121a;border:1px solid #1d2936;border-radius:10px;padding:10px 12px;margin-top:12px;
+    font-size:12.5px;color:var(--muted);white-space:pre-line;line-height:1.6}
+  .formula b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .controls{margin-top:16px}
+  .ctlgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:560px){.ctlgrid{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  label b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--cyan);height:20px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:#101923;border:1px solid #243347;color:var(--muted);border-radius:7px;
+    padding:6px 10px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums;font-family:inherit}
+  .chip.on{border-color:var(--cyan);color:var(--cyan);background:#10242b}
+  .btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  button.act{background:#10242b;border:1px solid rgba(77,214,230,.45);color:var(--cyan);
+    border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button.act:hover{border-color:var(--cyan)}
+  button.ghost{background:#101923;border:1px solid #243347;color:var(--muted);
+    border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button.ghost:hover{color:var(--ink);border-color:#33465c}
+  .presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .presets .chip{font-size:11.5px;padding:5px 9px}
+  .readouts{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+  .rrow{display:flex;gap:10px;align-items:baseline;font-size:12.5px;flex-wrap:wrap}
+  .rrow .rk{color:var(--muted);min-width:190px;flex:0 0 auto}
+  .rrow .rv{color:var(--ink);font-variant-numeric:tabular-nums}
+  .rrow .rv.hl{color:var(--green)}
+  .rrow .rv.warn{color:var(--orange)}
+  .tablewrap{overflow-x:auto;border:1px solid #1d2936;border-radius:10px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:640px}
+  th,td{padding:7px 10px;text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  thead th{background:#0c121a;color:var(--muted);font-weight:500;border-bottom:1px solid #1d2936}
+  tbody tr+tr td{border-top:1px solid #16202b}
+  tbody tr.on{background:rgba(77,214,230,.09)}
+  tbody tr.on td:first-child{box-shadow:inset 2px 0 0 var(--cyan)}
+  footer{color:var(--muted);font-size:12px;margin-top:20px;max-width:1000px}
+  footer b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">2027-03 · 声 · 可算的波 · 1/3</div>
+    <h1>管道共振 · 驻波与共振频率</h1>
+    <p class="lead">同一根管子、相同频率：驻波不传播，传播波平移 <b>v·Δt</b>。左侧用合成声场做投影测频，测得的频率和公式逐比对；下方用空间相关量读出两者的移动差别，并由传播波的位移反推声速。所有数字都能复算，不靠观感。</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <div class="card-head">声场 · 位移与压力 <span class="badge" id="modeBadge">—</span></div>
+        <canvas id="stage"></canvas>
+        <div class="legend">
+          <span><i class="dot cyan"></i>位移 ξ（当前时刻）</span>
+          <span><i class="dot orange"></i>压力 p ∝ −∂ξ/∂x</span>
+          <span><i class="line"></i>t − T/4 残影</span>
+          <span><i class="dot green"></i>节点（节）</span>
+        </div>
+        <div class="hint" id="stageHint">—</div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">驻波 vs 传播波 · 空间平移测量 <span class="badge muted">同一 f、同 A</span></div>
+        <canvas id="compare"></canvas>
+        <div class="readouts" id="compareReadouts"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <div class="card-head">测频 <span class="badge ok" id="measureBadge">FFT 粗定 + 投影精修</span></div>
+        <canvas id="spectrum"></canvas>
+        <div class="bigrow">
+          <div class="bigval"><span id="fFormula">—</span><small>Hz（公式）</small></div>
+          <div class="bigval orange"><span id="fMeas">—</span><small>Hz（测得）</small></div>
+        </div>
+        <div class="sub" id="fDiff">—</div>
+        <div class="stats" id="measureStats"></div>
+        <div class="formula" id="formulaBox">—</div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">端部条件与模式 <span class="badge" id="boundaryBadge">—</span></div>
+        <div class="chips" id="boundaryChips">
+          <button class="chip on" id="chip-open-open" data-b="open-open">开-开</button>
+          <button class="chip" id="chip-open-closed" data-b="open-closed">开-闭</button>
+          <button class="chip" id="chip-closed-closed" data-b="closed-closed">闭-闭</button>
+          <button class="chip" id="chip-closed-open" data-b="closed-open">闭-开</button>
+        </div>
+        <div class="ctlgrid" style="margin-top:14px">
+          <div>
+            <label for="inL">管长 L <b id="outL">1.00 m</b></label>
+            <input type="range" id="inL" min="0.5" max="3" step="0.01" value="1">
+          </div>
+          <div>
+            <label for="inT">气温 T <b id="outT">20 °C</b></label>
+            <input type="range" id="inT" min="0" max="100" step="1" value="20">
+          </div>
+          <div>
+            <label for="inN">模式 n <b id="outN">1</b></label>
+            <input type="range" id="inN" min="1" max="8" step="1" value="1">
+          </div>
+          <div>
+            <label for="inProbe">探点 x/L <b id="outProbe">0.500</b></label>
+            <input type="range" id="inProbe" min="0.05" max="0.95" step="0.005" value="0.5">
+          </div>
+        </div>
+        <div class="hint" id="probeNote" style="margin-top:8px"></div>
+        <div class="btns">
+          <button class="act" id="playBtn">播放当前模式</button>
+          <button class="ghost" id="resetBtn">恢复默认</button>
+        </div>
+        <div class="presets" id="presets"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">允许模式表 <span class="badge muted">n = 1..8</span></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>模式 n</th><th>谐波 m</th><th>f / Hz</th><th>λ / m</th><th>节（含端）</th><th>腹（含端）</th><th></th></tr></thead>
+            <tbody id="modeRows"></tbody>
+          </table>
+        </div>
+        <div class="hint" id="tableHint">—</div>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    模型：理想气体、刚性/开放端、无粘性与热交换；声速 v = 331.3·√(1+T/273.15) m/s（干燥空气）。模式形状用边界条件直接构造：开端位移腹/压力节，闭端位移节/压力腹。测频在 8000 Hz、4.000 s 采样（32000 点）上做 FFT 粗定，再用投影（匹配滤波）+ 黄金分割在连续频率上精修；分辨率 0.25 Hz 只影响 FFT 峰的取格，不影响精修值。<br>
+    动画为 0.9 Hz 慢放（仅用于观看，真实频率以读数为准）。声音由浏览器本地 Web Audio 合成，无网络请求。所有计算在本地完成。
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* MODEL-BEGIN */
+  function soundSpeed(T) {
+    return 331.3 * Math.sqrt(1 + T / 273.15);
+  }
+
+  var BOUNDARY_LIST = ['open-open', 'open-closed', 'closed-closed', 'closed-open'];
+
+  function modeCounts(shape, L, N) {
+    N = N || 4001;
+    var u = new Float64Array(N);
+    for (var i = 0; i < N; i++) u[i] = shape((i / (N - 1)) * L);
+    var nodes = 0, antinodes = 0;
+    for (var j = 1; j < N - 1; j++) {
+      if (u[j] * u[j - 1] < 0) nodes++;
+      if ((u[j] - u[j - 1]) * (u[j + 1] - u[j]) < 0) antinodes++;
+    }
+    // 最后一个区间只在端点不是节时计一次（避免与端点规则重复）
+    if (Math.abs(u[N - 1]) > 0.5 && u[N - 1] * u[N - 2] < 0) nodes++;
+    if (Math.abs(u[0]) > 0.5) antinodes++; else if (Math.abs(u[0]) < 0.5) nodes++;
+    if (Math.abs(u[N - 1]) > 0.5) antinodes++; else if (Math.abs(u[N - 1]) < 0.5) nodes++;
+    return { nodes: nodes, antinodes: antinodes };
+  }
+
+  function pipeMode(opt, wantCounts) {
+    var L = opt.L, T = opt.T, boundary = opt.boundary, n = opt.n;
+    var sides = boundary.split('-');
+    var v = soundSpeed(T);
+    var asym = sides[0] !== sides[1];
+    var m = asym ? 2 * n - 1 : n;
+    var f = asym ? (m * v) / (4 * L) : (m * v) / (2 * L);
+    var lambda = v / f;
+    var k = 2 * Math.PI / lambda;
+    var omega = 2 * Math.PI * f;
+
+    function shape(x) {
+      var xi = x / L;
+      if (sides[0] === 'open' && sides[1] === 'open') return Math.cos(m * Math.PI * xi);
+      if (sides[0] === 'closed' && sides[1] === 'closed') return Math.sin(m * Math.PI * xi);
+      if (sides[0] === 'open' && sides[1] === 'closed') return Math.cos(m * Math.PI * xi / 2);
+      return Math.sin(m * Math.PI * xi / 2);
+    }
+
+    function pressure(x) {
+      var xi = x / L;
+      var d;
+      if (sides[0] === 'open' && sides[1] === 'open') d = -(m * Math.PI / L) * Math.sin(m * Math.PI * xi);
+      else if (sides[0] === 'closed' && sides[1] === 'closed') d = (m * Math.PI / L) * Math.cos(m * Math.PI * xi);
+      else if (sides[0] === 'open' && sides[1] === 'closed') d = -(m * Math.PI / (2 * L)) * Math.sin(m * Math.PI * xi / 2);
+      else d = (m * Math.PI / (2 * L)) * Math.cos(m * Math.PI * xi / 2);
+      return -d / k;
+    }
+
+    var c = wantCounts === false ? { nodes: 0, antinodes: 0 } : modeCounts(shape, L, 4001);
+    return {
+      L: L, T: T, boundary: boundary, sides: sides, n: n, m: m, asym: asym,
+      v: v, f: f, lambda: lambda, k: k, omega: omega,
+      shape: shape, pressure: pressure,
+      nodes: c.nodes, antinodes: c.antinodes
+    };
+  }
+
+  function pickProbe(mode, desiredFrac) {
+    var cands = [desiredFrac, desiredFrac + 0.05, desiredFrac - 0.05, desiredFrac + 0.1, desiredFrac - 0.1,
+      desiredFrac + 0.15, desiredFrac - 0.15, 0.5, 0.25, 0.75, 0.1, 0.9];
+    for (var i = 0; i < cands.length; i++) {
+      var fr = Math.min(0.98, Math.max(0.02, cands[i]));
+      if (Math.abs(mode.shape(fr * mode.L)) > 0.7) return fr;
+    }
+    return 0.5;
+  }
+
+  function fft(re, im) {
+    var n = re.length;
+    for (var i = 1, j = 0; i < n; i++) {
+      var bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        var t = re[i]; re[i] = re[j]; re[j] = t;
+        t = im[i]; im[i] = im[j]; im[j] = t;
+      }
+    }
+    for (var len = 2; len <= n; len <<= 1) {
+      var ang = -2 * Math.PI / len;
+      var wre = Math.cos(ang), wim = Math.sin(ang);
+      var half = len >> 1;
+      for (var i2 = 0; i2 < n; i2 += len) {
+        var cre = 1, cim = 0;
+        for (var j2 = 0; j2 < half; j2++) {
+          var a = i2 + j2, b = i2 + j2 + half;
+          var vr = re[b] * cre - im[b] * cim;
+          var vi = re[b] * cim + im[b] * cre;
+          re[b] = re[a] - vr; im[b] = im[a] - vi;
+          re[a] = re[a] + vr; im[a] = im[a] + vi;
+          var ncre = cre * wre - cim * wim;
+          cim = cre * wim + cim * wre;
+          cre = ncre;
+        }
+      }
+    }
+  }
+
+  function projectionAmplitude(samples, dt, f) {
+    var N = samples.length;
+    // 用旋转递推代替逐点三角函数：每次评估只需 2 次 trig，其余是乘加
+    var delta = 2 * Math.PI * f * dt;
+    var cd = Math.cos(delta), sd = Math.sin(delta);
+    var cr = 1, ci = 0, re = 0, im = 0;
+    for (var i = 0; i < N; i++) {
+      re += samples[i] * cr;
+      im -= samples[i] * ci;
+      var ncr = cr * cd - ci * sd;
+      ci = cr * sd + ci * cd;
+      cr = ncr;
+    }
+    return Math.hypot(re, im) / N;
+  }
+
+  function spectrum(samples, dt, nfft) {
+    var n = nfft;
+    while (n < samples.length) n <<= 1;
+    var re = new Float64Array(n), im = new Float64Array(n);
+    for (var i = 0; i < samples.length; i++) re[i] = samples[i];
+    fft(re, im);
+    return { re: re, im: im, n: n, df: 1 / (dt * n) };
+  }
+
+  function spectralPeak(spec, fLo, fHi) {
+    var n = spec.n, df = spec.df;
+    var b0 = Math.max(1, Math.ceil(fLo / df));
+    var b1 = Math.min(n / 2 - 1, Math.floor(fHi / df));
+    var bi = b0, bm = -1;
+    for (var b = b0; b <= b1; b++) {
+      var mag = Math.hypot(spec.re[b], spec.im[b]);
+      if (mag > bm) { bm = mag; bi = b; }
+    }
+    return { bin: bi, f: bi * df, mag: bm };
+  }
+
+  function refineBin(spec, k) {
+    // log 幅度抛物线插值：FFT 峰的亚 bin 位置（相邻两侧必须是局部极大，否则退回 bin 中心）
+    if (k <= 0 || k >= spec.n / 2 - 1) return k;
+    var y0 = Math.log(Math.hypot(spec.re[k - 1], spec.im[k - 1]) + 1e-300);
+    var y1 = Math.log(Math.hypot(spec.re[k], spec.im[k]) + 1e-300);
+    var y2 = Math.log(Math.hypot(spec.re[k + 1], spec.im[k + 1]) + 1e-300);
+    var den = y0 - 2 * y1 + y2;
+    if (!isFinite(den) || den === 0) return k;
+    var d = 0.5 * (y0 - y2) / den;
+    if (d > 0.5 || d < -0.5) return k;
+    return k + d;
+  }
+
+  function refinePeak(samples, dt, fHint, df) {
+    // 窗口必须落在主峰主lobe 内部（否则金色分割会被旁瓣吸引）：
+    // 主 lobe 半宽 = 1/(N·dt)，取 min(1.5·df, 0.9/(N·dt))，且 FFT 峰误差 ≤ 0.5·df
+    var T = samples.length * dt;
+    var half = Math.min(1.5 * df, 0.9 / T);
+    var lo = Math.max(0, fHint - half), hi = Math.min(0.45 / dt, fHint + half);
+    var gr = (Math.sqrt(5) - 1) / 2;
+    var c = hi - gr * (hi - lo), d = lo + gr * (hi - lo);
+    var fc = projectionAmplitude(samples, dt, c), fd = projectionAmplitude(samples, dt, d);
+    for (var i = 0; i < 50; i++) {
+      if (fc > fd) { hi = d; d = c; fd = fc; c = hi - gr * (hi - lo); fc = projectionAmplitude(samples, dt, c); }
+      else { lo = c; c = d; fc = fd; d = lo + gr * (hi - lo); fd = projectionAmplitude(samples, dt, d); }
+    }
+    return (lo + hi) / 2;
+  }
+
+  function measureFrequencyFromSpec(spec, samples, dt) {
+    var p = spectralPeak(spec, 1, Math.min(0.45 / dt, 20000));
+    var hint = refineBin(spec, p.bin) * spec.df;
+    return refinePeak(samples, dt, hint, spec.df);
+  }
+
+  function measureFrequency(samples, dt, nfft) {
+    var spec = spectrum(samples, dt, nfft || 32768);
+    return measureFrequencyFromSpec(spec, samples, dt);
+  }
+
+  function standingProfile(mode, t, N) {
+    var arr = new Float64Array(N);
+    for (var i = 0; i < N; i++) arr[i] = mode.shape((i / (N - 1)) * mode.L) * Math.sin(mode.omega * t);
+    return arr;
+  }
+
+  function travelingProfile(mode, t, N) {
+    var arr = new Float64Array(N);
+    for (var i = 0; i < N; i++) arr[i] = Math.sin(mode.k * (i / (N - 1)) * mode.L - mode.omega * t);
+    return arr;
+  }
+
+  function bestLag(a, b, maxLag) {
+    var N = a.length;
+    var bestS = 0, bestC = 0;
+    var lo = Math.max(-maxLag, -(N - 1)), hi = Math.min(maxLag, N - 1);
+    for (var s = lo; s <= hi; s++) {
+      var i0 = Math.max(0, -s), i1 = Math.min(N, N - s);
+      var sa = 0, sb = 0, sab = 0;
+      for (var i = i0; i < i1; i++) {
+        var j = i + s;
+        sa += a[i] * a[i]; sb += b[j] * b[j]; sab += a[i] * b[j];
+      }
+      var den = Math.sqrt(sa * sb);
+      var corr = den > 0 ? sab / den : 0;
+      if (Math.abs(corr) > Math.abs(bestC)) { bestC = corr; bestS = s; }
+    }
+    return { lag: bestS, corr: bestC };
+  }
+  /* MODEL-END */
+
+  var $ = function (id) { return document.getElementById(id); };
+  var FS = 8000, TMEAS = 4.0;
+  var NFFT = 32768;
+
+  var state = { L: 1.0, T: 20, boundary: 'open-open', n: 1, probeFrac: 0.5 };
+  var mode = null, probeFrac = 0.5, probeX = 0, nodeXs = [], samples = null, spec = null, specMag = null;
+  var meas = 0, fftInfo = null, comp = null;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function fmt(x, d) { return Number(x).toFixed(d === undefined ? 2 : d); }
+  function sci(x) {
+    if (!isFinite(x)) return '—';
+    if (x === 0) return '0';
+    var a = Math.abs(x);
+    if (a >= 1e-4 && a < 1e5) return x.toPrecision(6);
+    return x.toExponential(3);
+  }
+  function bLabel(b) {
+    return ({ 'open-open': '开-开', 'open-closed': '开-闭', 'closed-closed': '闭-闭', 'closed-open': '闭-开' })[b] || b;
+  }
+
+  function buildPresets() {
+    var box = $('presets');
+    var defs = [
+      { label: '默认 1 m / 20 °C', L: 1.0, T: 20, boundary: 'open-open', n: 1 },
+      { label: '闭管 0.5 m', L: 0.5, T: 20, boundary: 'open-closed', n: 1 },
+      { label: '热空 100 °C', L: 1.0, T: 100, boundary: 'open-open', n: 2 },
+      { label: '长管 3 m / n=3', L: 3.0, T: 20, boundary: 'open-open', n: 3 },
+      { label: '闭-闭 1 m', L: 1.0, T: 20, boundary: 'closed-closed', n: 2 }
+    ];
+    for (var i = 0; i < defs.length; i++) {
+      (function (d, idx) {
+        var b = el('button', 'chip', d.label);
+        b.id = 'preset-' + idx;
+        b.addEventListener('click', function () {
+          state.L = d.L; state.T = d.T; state.boundary = d.boundary; state.n = d.n;
+          syncInputs();
+          recompute();
+        });
+        box.appendChild(b);
+      })(defs[i], i);
+    }
+  }
+
+  function syncInputs() {
+    $('inL').value = String(state.L);
+    $('inT').value = String(state.T);
+    $('inN').value = String(state.n);
+    $('inProbe').value = String(state.probeFrac);
+    $('outL').textContent = fmt(state.L, 2) + ' m';
+    $('outT').textContent = String(state.T) + ' °C';
+    $('outN').textContent = String(state.n);
+    $('outProbe').textContent = fmt(state.probeFrac, 3);
+  }
+
+  function updateChips() {
+    var ids = ['open-open', 'open-closed', 'closed-closed', 'closed-open'];
+    for (var i = 0; i < ids.length; i++) {
+      var c = $('chip-' + ids[i]);
+      if (c) c.className = 'chip' + (state.boundary === ids[i] ? ' on' : '');
+    }
+  }
+
+  function buildCompare() {
+    var N = 600;
+    var T0 = 1 / mode.f;
+    var dtA = Math.min(0.2 * T0, 0.45 * mode.L / mode.v);
+    var dtB = 0.5 * T0;
+    var maxLag = Math.floor(0.45 * N * Math.min(1, mode.lambda / mode.L));
+    var t0 = 0.37 * T0;
+
+    function measure(fn, dt) {
+      var a = fn(mode, t0, N), b = fn(mode, t0 + dt, N);
+      var r = bestLag(a, b, maxLag);
+      var dx = r.lag * (mode.L / (N - 1));
+      return {
+        dt: dt, lagSamples: r.lag, corr: r.corr, dx: dx,
+        lambda: dx / mode.lambda,
+        predLambda: mode.v * dt / mode.lambda,
+        vMeas: dt > 0 ? dx / dt : 0
+      };
+    }
+
+    var s1 = measure(standingProfile, dtA);
+    var s2 = measure(standingProfile, dtB);
+    var p1 = measure(travelingProfile, dtA);
+
+    return {
+      N: N, t0: t0, dtA: dtA, dtB: dtB, T0: T0, maxLag: maxLag,
+      cases: [
+        { label: '驻波 · Δt = ' + (dtA / T0).toFixed(3) + 'T', fn: standingProfile, dt: dtA, res: s1, kind: 'standing' },
+        { label: '驻波 · Δt = 0.500T', fn: standingProfile, dt: dtB, res: s2, kind: 'standing' },
+        { label: '传播波 · Δt = ' + (dtA / T0).toFixed(3) + 'T', fn: travelingProfile, dt: dtA, res: p1, kind: 'traveling' }
+      ]
+    };
+  }
+
+  function findNodes(mode) {
+    var N = 2000, xs = [];
+    var prev = mode.shape(0);
+    for (var i = 1; i <= N; i++) {
+      var x = i / N * mode.L, cur = mode.shape(x);
+      if (prev * cur < 0) xs.push((i - 0.5) / N * mode.L);
+      prev = cur;
+    }
+    return xs;
+  }
+
+  function recompute() {
+    mode = pipeMode({ L: state.L, T: state.T, boundary: state.boundary, n: state.n });
+    nodeXs = findNodes(mode);
+    probeFrac = pickProbe(mode, state.probeFrac);
+    probeX = probeFrac * mode.L;
+
+    var N = Math.round(FS * TMEAS);
+    samples = new Float64Array(N);
+    for (var i = 0; i < N; i++) samples[i] = mode.shape(probeX) * Math.sin(mode.omega * (i / FS));
+
+    spec = spectrum(samples, 1 / FS, NFFT);
+    var mag = new Float64Array(spec.n / 2 + 1);
+    for (var b = 0; b < mag.length; b++) mag[b] = Math.hypot(spec.re[b], spec.im[b]);
+    specMag = mag;
+
+    fftInfo = spectralPeak(spec, 1, Math.max(2000, mode.f * 1.3));
+    meas = refinePeak(samples, 1 / FS, refineBin(spec, fftInfo.bin) * spec.df, spec.df);
+
+    comp = buildCompare();
+    updateUI();
+    updateChips();
+  }
+
+  function stat(k, v) {
+    var d = el('div', 'stat');
+    d.appendChild(el('div', 'k', k));
+    d.appendChild(el('div', 'v', v));
+    return d;
+  }
+
+  function updateUI() {
+    var f = mode.f;
+    $('fFormula').textContent = fmt(f, 3);
+    $('fMeas').textContent = fmt(meas, 3);
+
+    var dh = meas - f, rel = f !== 0 ? dh / f : 0;
+    var sub = $('fDiff');
+    while (sub.firstChild) sub.removeChild(sub.firstChild);
+    sub.appendChild(document.createTextNode('Δ = ' + sci(dh) + ' Hz（相对 ' + sci(rel) + '）· '));
+    sub.appendChild(el('b', null, '采样 ' + FS + ' Hz × ' + TMEAS.toFixed(2) + ' s = ' + samples.length + ' 点'));
+    sub.appendChild(document.createTextNode(' · FFT bin ' + spec.df.toFixed(4) + ' Hz · 投影精修'));
+    $('measureBadge').textContent = 'FFT 峰 ' + fmt(fftInfo.f, 3) + ' Hz → 投影 ' + fmt(meas, 6) + ' Hz';
+
+    var stats = $('measureStats');
+    while (stats.firstChild) stats.removeChild(stats.firstChild);
+    stats.appendChild(stat('谐波 m / 模式 n', mode.m + ' / ' + mode.n + (mode.asym ? '（仅奇谐波）' : '')));
+    stats.appendChild(stat('波长 λ', fmt(mode.lambda, 5) + ' m'));
+    stats.appendChild(stat('声速 v（由 T）', fmt(mode.v, 3) + ' m/s'));
+    stats.appendChild(stat('节 / 腹（含端）', mode.nodes + ' / ' + mode.antinodes));
+    stats.appendChild(stat('探点 x/L', fmt(probeFrac, 3) + '（|ξ| = ' + fmt(Math.abs(mode.shape(probeX)), 3) + '）'));
+    stats.appendChild(stat('FFT 峰 / 分辨率', fmt(fftInfo.f, 3) + ' Hz / ' + spec.df.toFixed(4) + ' Hz'));
+
+    $('modeBadge').textContent = bLabel(mode.boundary) + ' · 第 ' + mode.n + ' 模式（m = ' + mode.m + '）';
+    $('boundaryBadge').textContent = bLabel(mode.boundary);
+
+    var formula;
+    if (mode.asym) {
+      formula = '边界：一端开放、一端闭合 → 只允许奇谐波 m = 2n−1\nf = m·v / (4L) = (2n−1)·v / (4L)    λ = 4L / m\nv = 331.3·√(1 + T/273.15) = ' + fmt(mode.v, 3) + ' m/s（T = ' + state.T + ' °C）\n偶数泛音不存在：第 ' + mode.n + ' 个允许模式是第 ' + mode.m + ' 个泛音。';
+    } else {
+      formula = '边界：两端同类 → 所有谐波 m = n 都允许\nf = m·v / (2L) = n·v / (2L)    λ = 2L / m\nv = 331.3·√(1 + T/273.15) = ' + fmt(mode.v, 3) + ' m/s（T = ' + state.T + ' °C）\n检查：f = v/λ 应与上式一致（差值 0 量级）。';
+    }
+    $('formulaBox').textContent = formula;
+
+    // mode table
+    var rows = $('modeRows');
+    while (rows.firstChild) rows.removeChild(rows.firstChild);
+    for (var i2 = 1; i2 <= 8; i2++) {
+      var m2 = pipeMode({ L: state.L, T: state.T, boundary: state.boundary, n: i2 });
+      var tr = el('tr');
+      if (i2 === mode.n) tr.className = 'on';
+      var cells = [
+        String(i2), String(m2.m), fmt(m2.f, 3), fmt(m2.lambda, 5), String(m2.nodes), String(m2.antinodes),
+        i2 === mode.n ? '当前' : ''
+      ];
+      for (var c2 = 0; c2 < cells.length; c2++) tr.appendChild(el('td', null, cells[c2]));
+      rows.appendChild(tr);
+    }
+    $('tableHint').textContent = mode.asym
+      ? '开-闭 / 闭-开：m 只取奇数（1,3,5…），偶数泛音不存在；第 n 个允许模式 = 第 (2n−1) 个泛音。'
+      : '开-开 / 闭-闭：m 取 1,2,3…，所有泛音都存在。节/腹统计含两端（开端为位移腹，闭端为位移节）。';
+
+    // compare readouts
+    var box = $('compareReadouts');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    for (var i3 = 0; i3 < comp.cases.length; i3++) {
+      (function (cs) {
+        var r = cs.res;
+        var row = el('div', 'rrow');
+        row.appendChild(el('span', 'rk', cs.label));
+        var txt;
+        if (cs.kind === 'standing') {
+          txt = '测得 Δx = ' + r.lambda.toFixed(5) + 'λ（' + fmt(r.dx * 100, 2) + ' cm）· r = ' + r.corr.toFixed(4) + ' · 预测 0（' + (cs.dt / comp.T0).toFixed(3) + 'T 内不移动）';
+        } else {
+          txt = '测得 Δx = ' + r.lambda.toFixed(5) + 'λ（' + fmt(r.dx * 100, 2) + ' cm）· r = ' + r.corr.toFixed(4) + ' · 预测 v·Δt = ' + r.predLambda.toFixed(5) + 'λ';
+        }
+        var d = el('span', 'rv' + (cs.kind === 'traveling' ? ' hl' : ''), txt);
+        row.appendChild(d);
+        box.appendChild(row);
+      })(comp.cases[i3]);
+    }
+    var tr = comp.cases[2].res;
+    var vDiff = tr.vMeas - mode.v;
+    var summary = el('div', 'rrow');
+    summary.appendChild(el('span', 'rk', '由传播波位移反推声速'));
+    summary.appendChild(el('span', 'rv hl', 'v = Δx/Δt = ' + fmt(tr.vMeas, 4) + ' m/s（公式 ' + fmt(mode.v, 4) + '，Δ ' + sci(vDiff) + ' m/s，相对 ' + sci(vDiff / mode.v) + '）'));
+    box.appendChild(summary);
+  }
+
+  function fitCanvas(cv) {
+    var dpr = window.devicePixelRatio || 1;
+    var w = Math.max(1, Math.round(cv.clientWidth * dpr));
+    var h = Math.max(1, Math.round(cv.clientHeight * dpr));
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w; cv.height = h;
+    }
+    var c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return c;
+  }
+
+  function drawStage(phase) {
+    var cv = $('stage');
+    var c = fitCanvas(cv);
+    var W = cv.clientWidth, H = cv.clientHeight;
+    c.clearRect(0, 0, W, H);
+    if (W < 40 || H < 40) return;
+
+    var padL = 54, padR = 18, padT = 30, padB = 34;
+    var plotW = Math.max(20, W - padL - padR);
+    var topH = Math.max(80, H * 0.44);
+    var yTop0 = padT, yTop1 = padT + topH;
+    var yBot0 = yTop1 + 46, yBot1 = H - padB;
+    if (yBot1 < yBot0 + 70) { yBot0 = yBot1 - 70; }
+
+    var xOf = function (x) { return padL + (x / mode.L) * plotW; };
+    var N = 420;
+
+    function frame(y0, y1, label, fnAmp, color, fillCol, ghostCol) {
+      var zy = (y0 + y1) / 2;
+      var amp = (y1 - y0) * 0.40;
+      c.fillStyle = 'rgba(255,255,255,0.018)';
+      c.fillRect(padL, zy - amp - 12, plotW, amp * 2 + 24);
+      c.strokeStyle = 'rgba(255,255,255,0.10)';
+      c.lineWidth = 1;
+      c.strokeRect(padL, zy - amp - 12, plotW, amp * 2 + 24);
+
+      c.strokeStyle = 'rgba(255,255,255,0.16)';
+      c.setLineDash([4, 5]);
+      c.beginPath(); c.moveTo(padL, zy); c.lineTo(padL + plotW, zy); c.stroke();
+      c.setLineDash([]);
+
+      // fill under curve
+      c.beginPath();
+      c.moveTo(padL, zy);
+      for (var i = 0; i <= N; i++) {
+        var x = i / N * mode.L;
+        c.lineTo(xOf(x), zy - fnAmp(x) * amp);
+      }
+      c.lineTo(padL + plotW, zy);
+      c.closePath();
+      c.fillStyle = fillCol;
+      c.fill();
+
+      // curve + ghost
+      function draw(shift, col, width, alpha) {
+        c.beginPath();
+        for (var j = 0; j <= N; j++) {
+          var xx = j / N * mode.L;
+          var yy = zy - fnAmp(xx) * amp;
+          if (j === 0) c.moveTo(xOf(xx), yy); else c.lineTo(xOf(xx), yy);
+        }
+        c.strokeStyle = col; c.lineWidth = width; c.globalAlpha = alpha; c.stroke(); c.globalAlpha = 1;
+      }
+      draw(-Math.PI / 2, ghostCol || 'rgba(255,255,255,0.16)', 1, 0.9);
+      draw(0, color, 1.8, 1);
+
+      // end caps
+      endCap(xOf(0), y0, y1, mode.sides[0], true);
+      endCap(xOf(mode.L), y0, y1, mode.sides[1], false);
+
+      // node dots (displacement panel only)
+      if (label === '位移') {
+        c.fillStyle = 'rgba(123,216,143,0.95)';
+        for (var q = 0; q < nodeXs.length; q++) {
+          c.beginPath(); c.arc(xOf(nodeXs[q]), zy, 2.6, 0, 6.2832); c.fill();
+        }
+      }
+
+      c.fillStyle = 'rgba(143,162,181,0.95)';
+      c.font = '600 12px system-ui, sans-serif';
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillText(label, padL, y0 - 10);
+    }
+
+    function endCap(x, y0, y1, side, left) {
+      var yMid = (y0 + y1) / 2;
+      var h = (y1 - y0) * 0.62;
+      var off = 7;
+      c.strokeStyle = 'rgba(232,238,245,0.55)';
+      c.beginPath();
+      if (side === 'open') {
+        c.lineWidth = 2;
+        if (left) { c.moveTo(x - off, yMid - h); c.lineTo(x - off, yMid + h); c.moveTo(x - 2, yMid - h); c.lineTo(x - 2, yMid + h); }
+        else { c.moveTo(x + 2, yMid - h); c.lineTo(x + 2, yMid + h); c.moveTo(x + off, yMid - h); c.lineTo(x + off, yMid + h); }
+      } else {
+        var bx = left ? x - 3 : x + 1;
+        c.moveTo(bx, yMid - h); c.lineTo(bx, yMid + h);
+        c.lineWidth = 6;
+      }
+      c.stroke();
+      c.fillStyle = 'rgba(232,238,245,0.8)';
+      c.font = '600 12px system-ui, sans-serif';
+      c.textAlign = left ? 'right' : 'left';
+      c.fillText(side === 'open' ? '开' : '闭', left ? x - off - 8 : x + off + 8, yMid + 4);
+    }
+
+    frame(yTop0, yTop1, '位移 ξ（当前时刻，0.9 Hz 慢放）', function (x) { return mode.shape(x) * Math.sin(phase); },
+      'rgba(77,214,230,1)', 'rgba(77,214,230,0.16)', 'rgba(255,255,255,0.16)');
+    frame(yBot0, yBot1, '压力 p ∝ −∂ξ/∂x', function (x) { return mode.pressure(x) * Math.cos(phase); },
+      'rgba(255,180,92,1)', 'rgba(255,180,92,0.14)', 'rgba(255,255,255,0.14)');
+
+    // x axis
+    c.strokeStyle = 'rgba(143,162,181,0.35)';
+    c.lineWidth = 1;
+    c.beginPath(); c.moveTo(padL, yBot1); c.lineTo(padL + plotW, yBot1); c.stroke();
+    c.fillStyle = 'rgba(143,162,181,0.95)';
+    c.font = '11px system-ui, sans-serif';
+    c.textAlign = 'center';
+    for (var t = 0; t <= 4; t++) {
+      var xv = t / 4 * mode.L;
+      c.fillText(fmt(xv, 2), xOf(xv), yBot1 + 16);
+    }
+    c.textAlign = 'left';
+    c.fillText('x / m（L = ' + fmt(mode.L, 2) + ' m）', padL, yBot1 + 34);
+
+    // hint
+    var hint = $('stageHint');
+    var probeTxt = '探点 x/L = ' + fmt(probeFrac, 3) + '（|ξ| = ' + fmt(Math.abs(mode.shape(probeX)), 3) + '）';
+    if (Math.abs(probeFrac - state.probeFrac) > 0.001) {
+      while (hint.firstChild) hint.removeChild(hint.firstChild);
+      hint.appendChild(document.createTextNode('探点自动避开节：从 x/L=' + fmt(state.probeFrac, 3) + ' 移到 ' + fmt(probeFrac, 3) + '，否则信号会近乎为零。 ' + probeTxt + '。'));
+    } else {
+      hint.textContent = '开端：位移腹、压力节；闭端：位移节、压力腹。' + probeTxt + '。淡色为 t − T/4 残影，用于看振幅与相位。';
+    }
+  }
+
+  function drawCompare(phase) {
+    var cv = $('compare');
+    var c = fitCanvas(cv);
+    var W = cv.clientWidth, H = cv.clientHeight;
+    c.clearRect(0, 0, W, H);
+    if (W < 40 || H < 40 || !comp) return;
+
+    var tA = phase / (Math.PI * 1.8);
+    var padL = 168, padR = 16, top = 6;
+    var stripH = (H - top - 6) / 3;
+    var N = 420;
+
+    for (var ci = 0; ci < comp.cases.length; ci++) {
+      var cs = comp.cases[ci];
+      var y0 = top + ci * stripH;
+      c.fillStyle = 'rgba(255,255,255,0.02)';
+      c.fillRect(6, y0 + 3, W - 12, stripH - 9);
+
+      c.fillStyle = 'rgba(232,238,245,0.92)';
+      c.font = '600 12px system-ui, sans-serif';
+      c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillText(cs.label, 12, y0 + 15);
+      c.fillStyle = 'rgba(143,162,181,0.9)';
+      c.font = '11px system-ui, sans-serif';
+      c.fillText(cs.kind === 'standing' ? '应：原位（r=±1）' : '应：平移 v·Δt（r=1）', 12, y0 + 34);
+
+      var x0 = padL, x1 = W - padR, pw = Math.max(20, x1 - x0);
+      var zy = y0 + stripH * 0.60;
+      var amp = Math.min(stripH * 0.26, 70);
+
+      c.strokeStyle = 'rgba(255,255,255,0.14)';
+      c.setLineDash([4, 5]);
+      c.beginPath(); c.moveTo(x0, zy); c.lineTo(x1, zy); c.stroke();
+      c.setLineDash([]);
+
+      // build arrays once (N samples over x ∈ [0, L])
+      var aArr = cs.fn(mode, tA, N);
+      var bArr = cs.fn(mode, tA + cs.dt, N);
+      function xOf2(x) { return x0 + (x / mode.L) * pw; }
+      function plotArr(arr, col, width, dash) {
+        c.beginPath();
+        for (var i2 = 0; i2 < N; i2++) {
+          var x2 = i2 / (N - 1) * mode.L;
+          var y2 = zy - arr[i2] * amp;
+          if (i2 === 0) c.moveTo(xOf2(x2), y2); else c.lineTo(xOf2(x2), y2);
+        }
+        if (dash) c.setLineDash([6, 5]);
+        c.strokeStyle = col; c.lineWidth = width; c.globalAlpha = 1; c.stroke();
+        c.setLineDash([]);
+      }
+
+      plotArr(aArr, 'rgba(77,214,230,1)', 1.8, false);
+      plotArr(bArr, 'rgba(255,180,92,0.95)', 1.6, true);
+
+      if (cs.kind === 'traveling') {
+        var dx = cs.res.dx;
+        var xa = xOf2(0), xb = xOf2(Math.min(mode.L, dx));
+        c.strokeStyle = 'rgba(123,216,143,0.9)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(xa, zy + amp + 16); c.lineTo(xb, zy + amp + 16);
+        c.moveTo(xb, zy + amp + 12); c.lineTo(xb, zy + amp + 20);
+        c.moveTo(xa, zy + amp + 12); c.lineTo(xa, zy + amp + 20);
+        c.stroke();
+        c.fillStyle = 'rgba(123,216,143,0.95)';
+        c.font = '11px system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.fillText('测得 Δx = ' + fmt(dx * 100, 2) + ' cm', (xa + xb) / 2, zy + amp + 34);
+      }
+
+      // r readout on the right
+      c.fillStyle = 'rgba(232,238,245,0.9)';
+      c.font = '11px system-ui, sans-serif';
+      c.textAlign = 'right';
+      c.fillText('r = ' + cs.res.corr.toFixed(4) + '  Δx = ' + cs.res.lambda.toFixed(5) + 'λ', x1, y0 + 15);
+    }
+  }
+
+  function drawSpectrum() {
+    var cv = $('spectrum');
+    var c = fitCanvas(cv);
+    var W = cv.clientWidth, H = cv.clientHeight;
+    c.clearRect(0, 0, W, H);
+    if (W < 40 || H < 40 || !spec) return;
+
+    var xMax = Math.max(2000, Math.ceil(mode.f * 1.3 / 500) * 500);
+    var padL = 54, padR = 18, padT = 26, padB = 30;
+    var topH = (H - padB - 46) * 0.52;
+    var zoomT = padT + topH + 34;
+    var zoomH = H - padB - (zoomT - padT) - 8;
+    if (zoomH < 40) zoomH = 40;
+
+    function plotRange(f0, f1, yT, yB, normMax) {
+      var xOf = function (f) { return padL + (f - f0) / (f1 - f0) * (W - padL - padR); };
+      var zy = (yT + yB) / 2;
+      var amp = (yB - yT) * 0.44;
+      c.strokeStyle = 'rgba(255,255,255,0.14)';
+      c.beginPath(); c.moveTo(padL, zy); c.lineTo(W - padR, zy); c.stroke();
+      c.beginPath();
+      for (var b = 0; b < specMag.length; b++) {
+        var f = b * spec.df;
+        if (f < f0 || f > f1) continue;
+        var y = zy - (magNorm(b, normMax) * amp);
+        if (b === 0 || f === f0) c.moveTo(xOf(f), y); else c.lineTo(xOf(f), y);
+      }
+      c.strokeStyle = 'rgba(77,214,230,0.85)';
+      c.lineWidth = 1.2;
+      c.stroke();
+    }
+    function magNorm(b, normMax) { return normMax > 0 ? Math.min(1, specMag[b] / normMax) : 0; }
+
+    var peakAll = 0;
+    for (var b2 = 1; b2 < specMag.length; b2++) {
+      var f2 = b2 * spec.df;
+      if (f2 > xMax) break;
+      if (specMag[b2] > peakAll) peakAll = specMag[b2];
+    }
+    var zoomMax = 0;
+    for (var b3 = 0; b3 < specMag.length; b3++) {
+      var f3 = b3 * spec.df;
+      if (f3 < mode.f - 2 || f3 > mode.f + 2) continue;
+      if (specMag[b3] > zoomMax) zoomMax = specMag[b3];
+    }
+
+    // top: full range
+    plotRange(0, xMax, padT, padT + topH, peakAll || 1);
+    c.fillStyle = 'rgba(143,162,181,0.95)';
+    c.font = '11px system-ui, sans-serif';
+    c.textAlign = 'left';
+    c.fillText('频谱 · 0–' + fmt(xMax, 0) + ' Hz（0–2 kHz 之外随 f 扩展）', padL, padT - 10);
+
+    // markers top
+    function vline(f, col, dashed) {
+      var x = padL + (f / xMax) * (W - padL - padR);
+      c.strokeStyle = col; c.lineWidth = 1.4;
+      if (dashed) c.setLineDash([5, 4]); else c.setLineDash([]);
+      c.beginPath(); c.moveTo(x, padT); c.lineTo(padT + topH); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = col; c.font = '11px system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillText(f > xMax * 0.92 ? 'f' : fmt(f, 1), Math.min(W - padR - 4, Math.max(padL + 10, x)), padT + topH - 8);
+    }
+    vline(mode.f, 'rgba(77,214,230,1)', false);
+    vline(fftInfo.f, 'rgba(255,180,92,0.95)', true);
+    vline(meas, 'rgba(123,216,143,1)', false);
+
+    // bottom: zoom
+    var z0 = Math.max(0, mode.f - 2), z1 = mode.f + 2;
+    plotRange(z0, z1, zoomT, zoomT + zoomH, zoomMax || 1);
+    c.fillStyle = 'rgba(143,162,181,0.95)';
+    c.font = '11px system-ui, sans-serif';
+    c.textAlign = 'left';
+    c.fillText('放大 · f ± 2 Hz（FFT 主峰宽度 ≈ 2/T = 0.5 Hz）', padL, zoomT - 10);
+
+    function vline2(f, col, dashed, label) {
+      var x = padL + (f - z0) / (z1 - z0) * (W - padL - padR);
+      c.strokeStyle = col; c.lineWidth = 1.4;
+      if (dashed) c.setLineDash([5, 4]); else c.setLineDash([]);
+      c.beginPath(); c.moveTo(x, zoomT); c.lineTo(zoomT + zoomH); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = col; c.font = '11px system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillText(label, Math.min(W - padR - 6, Math.max(padL + 12, x)), zoomT + zoomH - 8);
+    }
+    vline2(mode.f, 'rgba(77,214,230,1)', false, '公式 ' + fmt(mode.f, 3));
+    vline2(meas, 'rgba(123,216,143,1)', false, '投影 ' + fmt(meas, 3));
+    vline2(fftInfo.f, 'rgba(255,180,92,0.95)', true, 'FFT 峰 ' + fmt(fftInfo.f, 3));
+
+    c.fillStyle = 'rgba(143,162,181,0.9)';
+    c.font = '11px system-ui, sans-serif';
+    c.textAlign = 'left';
+    c.fillText('bin = ' + spec.df.toFixed(4) + ' Hz（' + NFFT + ' 点零填充，4 s 窗）· 投影在连续频率上精修', padL, zoomT + zoomH + 16);
+  }
+
+  function tick() {
+    drawStage(phase);
+    drawCompare(phase);
+    drawSpectrum();
+  }
+
+  var phase = 0;
+  var lastT = 0;
+  function loop(t) {
+    if (!lastT) lastT = t;
+    var dt = Math.min(0.1, (t - lastT) / 1000);
+    lastT = t;
+    phase += 2 * Math.PI * 0.9 * dt;
+    tick();
+    requestAnimationFrame(loop);
+  }
+
+  var actx = null, osc = null, gainNode = null;
+  function playTone(f) {
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      actx = new AC();
+    }
+    if (osc) stopTone();
+    osc = actx.createOscillator();
+    gainNode = actx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    gainNode.gain.value = 0.0001;
+    osc.connect(gainNode);
+    gainNode.connect(actx.destination);
+    osc.start();
+    gainNode.gain.linearRampToValueAtTime(0.06, actx.currentTime + 0.06);
+    return true;
+  }
+  function stopTone() {
+    if (!osc || !actx) { osc = null; gainNode = null; return; }
+    var o = osc, g = gainNode;
+    osc = null; gainNode = null;
+    try { g.gain.setTargetAtTime(0.0001, actx.currentTime, 0.05); } catch (e) {}
+    setTimeout(function () { try { o.stop(); } catch (e) {} }, 350);
+  }
+
+  function setParams(p) {
+    if (p.L !== undefined) state.L = p.L;
+    if (p.T !== undefined) state.T = p.T;
+    if (p.boundary !== undefined) state.boundary = p.boundary;
+    if (p.n !== undefined) state.n = p.n;
+    if (p.probeFrac !== undefined) state.probeFrac = p.probeFrac;
+    syncInputs();
+    recompute();
+  }
+
+  function init() {
+    buildPresets();
+    $('inL').addEventListener('input', function () { state.L = parseFloat($('inL').value); syncInputs(); recompute(); });
+    $('inT').addEventListener('input', function () { state.T = parseInt($('inT').value, 10); syncInputs(); recompute(); });
+    $('inN').addEventListener('input', function () { state.n = parseInt($('inN').value, 10); syncInputs(); recompute(); });
+    $('inProbe').addEventListener('input', function () { state.probeFrac = parseFloat($('inProbe').value); syncInputs(); recompute(); });
+
+    var chipIds = ['open-open', 'open-closed', 'closed-closed', 'closed-open'];
+    for (var i = 0; i < chipIds.length; i++) {
+      (function (b) {
+        $('chip-' + b).addEventListener('click', function () {
+          state.boundary = b; syncInputs(); recompute();
+        });
+      })(chipIds[i]);
+    }
+
+    $('resetBtn').addEventListener('click', function () {
+      state.L = 1.0; state.T = 20; state.boundary = 'open-open'; state.n = 1; state.probeFrac = 0.5;
+      syncInputs(); recompute();
+    });
+
+    $('playBtn').addEventListener('click', function () {
+      if (osc) { stopTone(); $('playBtn').textContent = '播放当前模式'; return; }
+      var ok = playTone(mode.f);
+      if (ok) $('playBtn').textContent = '停止';
+      else $('playBtn').textContent = '无音频上下文';
+    });
+
+    window.addEventListener('resize', function () { tick(); });
+
+    recompute();
+    updateChips();
+
+    // sync chips after recompute (boundary may be unchanged, but ensure .on)
+    updateChips();
+
+    lastT = 0;
+    requestAnimationFrame(loop);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

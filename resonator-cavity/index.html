@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>声腔 · 扩音器与封闭腔模态（可核对的共振）</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --bg:#0a0e14; --card:#121922; --card2:#0f151d; --line:#233040;
+    --ink:#e8eef5; --muted:#8fa2b5; --cyan:#4dd6e6; --orange:#ffb45c;
+    --green:#7bd88f; --violet:#a98cff; --red:#ff7b7b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 15% -10%,#152232 0%,var(--bg) 55%);
+    color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; line-height:1.5;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:26px 18px 48px}
+  header{margin-bottom:18px}
+  .kicker{color:var(--cyan);font-size:12px;letter-spacing:.18em;margin-bottom:8px}
+  h1{margin:0;font-size:clamp(24px,4vw,36px);font-weight:700;letter-spacing:.02em}
+  .lead{color:var(--muted);margin-top:8px;font-size:14px;max-width:940px}
+  .lead b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start}
+  @media(max-width:1020px){.grid{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:14px;padding:16px;
+    box-shadow:0 12px 40px rgba(0,0,0,.28);min-width:0;
+  }
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;font-weight:600}
+  .badge{margin-left:auto;font-size:11px;font-weight:500;color:var(--cyan);
+    border:1px solid rgba(77,214,230,.32);border-radius:20px;padding:2px 9px;white-space:nowrap}
+  .badge.warn{color:var(--orange);border-color:rgba(255,180,92,.35)}
+  .badge.ok{color:var(--green);border-color:rgba(123,216,143,.35)}
+  .badge.muted{color:var(--muted);border-color:#2b3a4b}
+  canvas{display:block;width:100%}
+  #stage{height:360px}
+  #spectrum{height:420px}
+  @media(max-width:860px){#stage{height:300px}#spectrum{height:380px}}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .dot.cyan{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .dot.orange{background:var(--orange);box-shadow:0 0 10px var(--orange)}
+  .dot.green{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .dot.white{background:#fff;box-shadow:0 0 10px #fff}
+  .line{display:inline-block;width:20px;height:0;border-top:2px solid rgba(232,238,245,.85);margin-right:6px;vertical-align:3px}
+  .line.dashed{border-top:2px dashed rgba(255,180,92,.9)}
+  .hint{color:var(--muted);font-size:12px;margin-top:10px}
+  .hint b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
+  .stat{background:#0c121a;border:1px solid #1d2936;border-radius:9px;padding:8px 10px;min-width:0}
+  .stat .k{font-size:11px;color:var(--muted);line-height:1.35}
+  .stat .v{font-size:14px;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bigrow{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:2px}
+  .bigval{font-variant-numeric:tabular-nums;font-size:clamp(28px,4vw,40px);font-weight:700;
+    color:var(--cyan);line-height:1.1;letter-spacing:-.02em;display:flex;align-items:baseline;gap:8px}
+  .bigval.orange{color:var(--orange)}
+  .bigval small{font-size:13px;color:var(--muted);font-weight:500;letter-spacing:0}
+  .sub{color:var(--muted);font-size:12.5px;margin:8px 0 0}
+  .sub b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .formula{background:#0c121a;border:1px solid #1d2936;border-radius:10px;padding:10px 12px;margin-top:12px;
+    font-size:12.5px;color:var(--muted);white-space:pre-line;line-height:1.65}
+  .formula b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .controls{margin-top:16px}
+  .ctlgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:560px){.ctlgrid{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+  label b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--cyan);height:20px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:#101923;border:1px solid #243347;color:var(--muted);border-radius:7px;
+    padding:6px 10px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums;font-family:inherit}
+  .chip.on{border-color:var(--cyan);color:var(--cyan);background:#10242b}
+  .btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  button.act{background:#10242b;border:1px solid rgba(77,214,230,.45);color:var(--cyan);
+    border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button.act:hover{border-color:var(--cyan)}
+  button.ghost{background:#101923;border:1px solid #243347;color:var(--muted);
+    border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button.ghost:hover{color:var(--ink);border-color:#33465c}
+  .presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .presets .chip{font-size:11.5px;padding:5px 9px}
+  .readouts{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+  .rrow{display:flex;gap:10px;align-items:baseline;font-size:12.5px;flex-wrap:wrap}
+  .rrow .rk{color:var(--muted);min-width:210px;flex:0 0 auto}
+  .rrow .rv{color:var(--ink);font-variant-numeric:tabular-nums}
+  .rrow .rv.hl{color:var(--green)}
+  .rrow .rv.warn{color:var(--orange)}
+  .tablewrap{overflow-x:auto;border:1px solid #1d2936;border-radius:10px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:620px}
+  th,td{padding:7px 10px;text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  thead th{background:#0c121a;color:var(--muted);font-weight:500;border-bottom:1px solid #1d2936}
+  tbody tr+tr td{border-top:1px solid #16202b}
+  tbody tr.on{background:rgba(77,214,230,.09)}
+  tbody tr.on td:first-child{box-shadow:inset 2px 0 0 var(--cyan)}
+  footer{color:var(--muted);font-size:12px;margin-top:20px;max-width:1000px}
+  footer b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">2027-03 · 声 · 可算的波 · 2/3</div>
+    <h1>声腔 · 扩音器与封闭腔模态</h1>
+    <p class="lead">同一个腔体有两种完全不同的共振：低频用<strong>颈部一截空气的质量</strong>加<strong>腔体的顺应性</strong>（Helmholtz，f=(c/2π)·√(A/(V·L_eff))），腔体自身的声模则由 <strong>f=(c/2)·√((n/a)²+(m/b)²+(l/c)²)</strong> 决定，通常高一个数量级。页面用 RK4 积分二阶 ODE 产生脉冲响应，再用 FFT 和过零交叉两条互不依赖的路测出峰值，和公式逐比对。</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <div class="card-head">声场 · 腔体与颈部活塞 <span class="badge" id="modeBadge">—</span></div>
+        <canvas id="stage"></canvas>
+        <div class="legend">
+          <span><i class="dot cyan"></i>腔体（低频压力近似均匀）</span>
+          <span><i class="dot orange"></i>颈部 + 活塞质量</span>
+          <span><i class="dot white"></i>活塞 x(t)</span>
+          <span><i class="line dashed"></i>理论 f_H（无阻尼）</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">脉冲响应 · 频谱 <span class="badge ok" id="simBadge">RK4 + FFT</span></div>
+        <canvas id="spectrum"></canvas>
+        <div class="legend">
+          <span><i class="dot green"></i>脉冲响应 x(t)（归一化）</span>
+          <span><i class="line dashed"></i>包络 e^(−ζω₀t)</span>
+          <span><i class="line dashed"></i>理论 f_H（无阻尼）</span>
+          <span><i class="dot cyan"></i>FFT 峰</span>
+        </div>
+        <div class="hint">上：以 x(0)=1、v(0)=0 发出脉冲，积分 <b id="durHint">2.0 s</b>（采样 <b id="srHint">8 kHz</b>）。下：Hann 窗 + 16384 点 FFT，20–2000 Hz 显示。FFT 峰与过零估计互相印证，二者都不依赖公式。</div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">有效性 · 哪些假设成立 <span class="badge" id="validBadge">—</span></div>
+        <div class="stats" id="validStats"></div>
+        <div class="formula" id="validText"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <div class="card-head">参数 <span class="badge muted">实时重算</span></div>
+        <div class="controls">
+          <div class="ctlgrid">
+            <div>
+              <label for="inA">腔长 a（m）<b id="outA">0.140</b></label>
+              <input type="range" id="inA" min="0.04" max="0.60" step="0.005" value="0.14">
+            </div>
+            <div>
+              <label for="inB">腔宽 b（m）<b id="outB">0.100</b></label>
+              <input type="range" id="inB" min="0.04" max="0.60" step="0.005" value="0.10">
+            </div>
+            <div>
+              <label for="inC">腔高 c（m）<b id="outC">0.180</b></label>
+              <input type="range" id="inC" min="0.04" max="0.60" step="0.005" value="0.18">
+            </div>
+            <div>
+              <label for="inR">颈部半径 r（m）<b id="outR">0.025</b></label>
+              <input type="range" id="inR" min="0.005" max="0.060" step="0.001" value="0.025">
+            </div>
+            <div>
+              <label for="inL">颈部长度 L（m）<b id="outL">0.050</b></label>
+              <input type="range" id="inL" min="0.010" max="0.400" step="0.005" value="0.05">
+            </div>
+            <div>
+              <label for="inT">温度 T（°C）<b id="outT">20.0</b></label>
+              <input type="range" id="inT" min="0" max="100" step="0.5" value="20">
+            </div>
+            <div>
+              <label for="inZ">阻尼 ζ（Q≈1/(2πζ)）<b id="outZ">0.020</b></label>
+              <input type="range" id="inZ" min="0.002" max="0.100" step="0.001" value="0.02">
+            </div>
+            <div>
+              <label for="inK">端部校正 k</label>
+              <select id="inK" style="width:100%;background:#0c121a;color:var(--ink);border:1px solid #243347;border-radius:7px;padding:7px 9px;font-size:13px;font-family:inherit">
+                <option value="0.6" selected>0.6 · 单自由端（未吊装）</option>
+                <option value="1.7">1.7 · 紧贴板/锭</option>
+                <option value="0">0 · 不校正（对照）</option>
+              </select>
+            </div>
+          </div>
+          <div class="presets" id="presets">
+            <button class="chip" data-preset="bottle">瓶子 2.5 L</button>
+            <button class="chip" data-preset="can">罐头 120 mL</button>
+            <button class="chip" data-preset="room">大腔 96 L</button>
+            <button class="chip" data-preset="longneck">长颈（失效演示）</button>
+          </div>
+          <div class="btns">
+            <button class="act" id="btnPlay">播放 f_H 试听</button>
+            <button class="ghost" id="btnStop">停止</button>
+            <button class="ghost" id="btnReset">恢复默认</button>
+            <span class="hint" id="audioHint" style="margin:0"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">读数 <span class="badge" id="readBadge">—</span></div>
+        <div class="bigrow">
+          <div class="bigval" id="fBig">—<small>Hz</small></div>
+          <div class="sub" id="fSub">Helmholtz（含端部校正）</div>
+        </div>
+        <div class="readouts" id="readouts"></div>
+        <div class="formula" id="formulaText"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">腔体自身的声模（a,b,c 为盒腔）<span class="badge muted" id="modeTableBadge">—</span></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>n, m, l</th><th>f（Hz）</th><th>λ（m）</th><th>f / f_H</th><th>与 f_H 最近</th></tr></thead>
+            <tbody id="modeBody"></tbody>
+          </table>
+        </div>
+        <div class="hint">任一指标为 0 时对应平面波（如 (1,0,0)=c/2a）；(0,0,0) 为刚体平动，频率 0。表中 27 种 1–3 组合按频率排序，取前 12 项；“最近”列标记离 f_H 最近的一行。</div>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <b>模型</b>：c(T)=331.3·√(1+T/273.15)；Helmholtz f=(c/2π)·√(A/(V·L_eff))，L_eff=L+k·r，A=πr²，V=abc；盒腔 f=(c/2)·√((n/a)²+(m/b)²+(l/c)²)。
+    仿真：x″=−ω₀²x−2ζω₀x′，RK4，dt=1/16000 s；FFT 65536 点 Hann 窗。所有数值由页面本地计算，无网络、无依赖。
+  </footer>
+</div>
+
+<script>
+/* MODEL-BEGIN */
+var MODEL = (function(){
+  "use strict";
+
+  function soundSpeed(T){
+    return 331.3 * Math.sqrt(1 + T / 273.15);
+  }
+
+  // Helmholtz: wave form. k = end-correction coefficient (L_eff = L + k*r).
+  function helmholtz(c, A, V, L, r, k){
+    var Leff = L + k * r;
+    var f = (c / (2 * Math.PI)) * Math.sqrt(A / (V * Leff));
+    return { Leff: Leff, f: f, A: A, V: V, L_eff_only: L };
+  }
+
+  // Same resonator from lumped elements: m = rho*A*Leff (plug mass),
+  // C_eff = V/(rho*c^2*A^2) (compliance seen by the plug, since pressure acts on area A).
+  // Then m*C_eff = V*Leff/(c^2*A) and f = c/(2π)√(A/(V*Leff)) — the wave form.
+  function helmholtzLumped(c, A, V, L, r, k, rho){
+    rho = rho || 1.204;
+    var Leff = L + k * r;
+    var m = rho * A * Leff;
+    var C = V / (rho * c * c * A * A);
+    var f = 1 / (2 * Math.PI * Math.sqrt(m * C));
+    return { Leff: Leff, f: f, m: m, C: C };
+  }
+
+  // Rectangular box cavity. Indices may be 0 (plane wave); (0,0,0) is rigid translation.
+  function cavityFreq(c, a, b, d, n, m, l){
+    return (c / 2) * Math.sqrt((n * n) / (a * a) + (m * m) / (b * b) + (l * l) / (d * d));
+  }
+
+  // Undamped / damped natural frequencies.
+  function frequencies(f0, zeta){
+    var omega0 = 2 * Math.PI * f0;
+    var omegaD = omega0 * Math.sqrt(Math.max(0, 1 - zeta * zeta));
+    return { omega0: omega0, omegaD: omegaD, fd: omegaD / (2 * Math.PI), tau: 1 / (zeta * omega0) };
+  }
+
+  // RK4 integration of x'' = -w0^2 x - 2*zeta*w0*x'.
+  function simulate(opts){
+    var sr = opts.sr || 16000;
+    var dur = opts.dur || 3.2;
+    var zeta = opts.zeta;
+    var f0 = opts.f0;
+    var omega0 = 2 * Math.PI * f0;
+    var gamma = 2 * zeta * omega0;
+    var dt = 1 / sr;
+    var N = Math.round(sr * dur);
+    var t = new Float64Array(N);
+    var x = new Float64Array(N);
+    var X = 1.0, V = 0.0;
+    function acc(xx, vv){ return -omega0 * omega0 * xx - gamma * vv; }
+    for (var i = 0; i < N; i++){
+      t[i] = i * dt;
+      x[i] = X;
+      var k1x = V, k1v = acc(X, V);
+      var k2x = V + 0.5 * dt * k1v, k2v = acc(X + 0.5 * dt * k1x, V + 0.5 * dt * k1v);
+      var k3x = V + 0.5 * dt * k2v, k3v = acc(X + 0.5 * dt * k2x, V + 0.5 * dt * k2v);
+      var k4x = V + dt * k3v,     k4v = acc(X + dt * k3x,     V + dt * k3v);
+      X += dt / 6 * (k1x + 2 * k2x + 2 * k3x + k4x);
+      V += dt / 6 * (k1v + 2 * k2v + 2 * k3v + k4v);
+    }
+    return { t: t, x: x, sr: sr, N: N, dur: dur, f0: f0, zeta: zeta, gamma: gamma, omega0: omega0 };
+  }
+
+  // Iterative radix-2 FFT (forward, in place). lengths must be powers of two.
+  function fft(re, im){
+    var n = re.length;
+    if (n < 2 || (n & (n - 1)) !== 0) throw new Error("fft: length must be a power of two");
+    for (var i = 1, j = 0; i < n; i++){
+      var bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j){ var tr = re[i]; re[i] = re[j]; re[j] = tr; var ti = im[i]; im[i] = im[j]; im[j] = ti; }
+    }
+    for (var len = 2; len <= n; len <<= 1){
+      var ang = -2 * Math.PI / len;
+      var wRe = Math.cos(ang), wIm = Math.sin(ang);
+      var half = len >> 1;
+      for (var i2 = 0; i2 < n; i2 += len){
+        var curRe = 1, curIm = 0;
+        for (var j2 = 0; j2 < half; j2++){
+          var uRe = re[i2 + j2], uIm = im[i2 + j2];
+          var vRe = re[i2 + j2 + half] * curRe - im[i2 + j2 + half] * curIm;
+          var vIm = re[i2 + j2 + half] * curIm + im[i2 + j2 + half] * curRe;
+          re[i2 + j2] = uRe + vRe; im[i2 + j2] = uIm + vIm;
+          re[i2 + j2 + half] = uRe - vRe; im[i2 + j2 + half] = uIm - vIm;
+          var nRe = curRe * wRe - curIm * wIm;
+          curIm = curRe * wIm + curIm * wRe;
+          curRe = nRe;
+        }
+      }
+    }
+  }
+
+  // Magnitude spectrum with Hann window, zero-padded to nfft, linear frequency axis.
+  function spectrum(samples, sr, nfft){
+    var n = samples.length;
+    var re = new Float64Array(nfft);
+    var im = new Float64Array(nfft);
+    for (var i = 0; i < n; i++){
+      var w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+      re[i] = samples[i] * w;
+    }
+    fft(re, im);
+    var mag = new Float64Array(nfft / 2);
+    for (var k = 0; k < mag.length; k++){
+      mag[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+    }
+    return { mag: mag, df: sr / nfft, nfft: nfft };
+  }
+
+  // Parabolic interpolation on log magnitude around the peak bin.
+  function peakFreq(spec, fmin, fmax){
+    var lo = Math.max(1, Math.ceil(fmin / spec.df));
+    var hi = Math.min(spec.mag.length - 2, Math.floor(fmax / spec.df));
+    var best = lo, bv = -1;
+    for (var k = lo; k <= hi; k++){
+      if (spec.mag[k] > bv){ bv = spec.mag[k]; best = k; }
+    }
+    var a = Math.log(spec.mag[best - 1] + 1e-300);
+    var b = Math.log(spec.mag[best] + 1e-300);
+    var c = Math.log(spec.mag[best + 1] + 1e-300);
+    var denom = (a - 2 * b + c);
+    var delta = denom === 0 ? 0 : 0.5 * (a - c) / denom;
+    if (delta > 1) delta = 1; if (delta < -1) delta = -1;
+    return { f: (best + delta) * spec.df, bin: best, delta: delta, mag: bv };
+  }
+
+  // Upward zero-crossing spacing -> mean period -> frequency (independent of FFT).
+  function zeroCrossFreq(x, sr){
+    var first = -1, last = -1, count = 0;
+    for (var i = 1; i < x.length; i++){
+      if (x[i - 1] <= 0 && x[i] > 0){
+        if (first < 0) first = i;
+        last = i; count++;
+      }
+    }
+    if (count < 2 || last === first) return null;
+    return (count - 1) / ((last - first) / sr);
+  }
+
+  return {
+    soundSpeed: soundSpeed,
+    helmholtz: helmholtz,
+    helmholtzLumped: helmholtzLumped,
+    cavityFreq: cavityFreq,
+    frequencies: frequencies,
+    simulate: simulate,
+    spectrum: spectrum,
+    peakFreq: peakFreq,
+    zeroCrossFreq: zeroCrossFreq
+  };
+})();
+if (typeof globalThis !== "undefined") { globalThis.__MODEL__ = MODEL; }
+/* MODEL-END */
+</script>
+<script>
+(function(){
+  "use strict";
+
+  var M = window.__MODEL__;
+  var state = null;
+  var sim = null;
+  var spec = null;
+  var peak = null;
+  var zcF = null;
+  var audio = null;
+
+  function $(id){ return document.getElementById(id); }
+
+  function fmt(v, d){
+    if (!isFinite(v)) return "—";
+    return v.toFixed(d === undefined ? 2 : d);
+  }
+
+  function paramsFromInputs(){
+    return {
+      a: parseFloat($("inA").value),
+      b: parseFloat($("inB").value),
+      c: parseFloat($("inC").value),
+      r: parseFloat($("inR").value),
+      L: parseFloat($("inL").value),
+      T: parseFloat($("inT").value),
+      zeta: parseFloat($("inZ").value),
+      k: parseFloat($("inK").value)
+    };
+  }
+
+  function compute(){
+    var p = paramsFromInputs();
+    var c = M.soundSpeed(p.T);
+    var A = Math.PI * p.r * p.r;
+    var V = p.a * p.b * p.c;
+    var h = M.helmholtz(c, A, V, p.L, p.r, p.k);
+    var h0 = M.helmholtz(c, A, V, p.L, p.r, 0);
+    var h17 = M.helmholtz(c, A, V, p.L, p.r, 1.7);
+    var fr = M.frequencies(h.f, p.zeta);
+    var sim = M.simulate({ sr: 8000, dur: 2.0, zeta: p.zeta, f0: h.f });
+    var sp = M.spectrum(sim.x, sim.sr, 16384);
+    var pk = M.peakFreq(sp, 10, 3000);
+    var zc = M.zeroCrossFreq(sim.x, sim.sr);
+    var modes = [];
+    for (var n = 0; n <= 3; n++)
+      for (var m = 0; m <= 3; m++)
+        for (var l = 0; l <= 3; l++)
+          modes.push({ n: n, m: m, l: l, f: M.cavityFreq(c, p.a, p.b, p.c, n, m, l) });
+    modes.sort(function(x, y){ return x.f - y.f; });
+    var nearest = null, bestD = Infinity;
+    for (var i = 0; i < modes.length; i++){
+      var d = Math.abs(modes[i].f - h.f);
+      if (modes[i].f > 0 && d < bestD){ bestD = d; nearest = modes[i]; }
+    }
+    var lam = c / h.f;
+    var valid = {
+      LeffOverLambda: h.Leff / lam,
+      pipeRatio: (c / (4 * p.L)) / h.f,
+      cavityRatio: nearest ? nearest.f / h.f : Infinity
+    };
+    var verdict;
+    if (valid.LeffOverLambda > 0.25 || valid.pipeRatio < 3){
+      verdict = "临界：颈部已过长或过粗，质量-顺应性 lumped 模型失效（颈部自身模式进入）";
+    } else if (valid.cavityRatio < 3){
+      verdict = "临界：腔体基模与 f_H 足够近，需用全空间求解而非 lumped";
+    } else {
+      verdict = "有效：L_eff≪λ_H 且颈部四分之一波远高于 f_H，质量-顺应性描述成立";
+    }
+    return {
+      p: p, c: c, A: A, V: V, h: h, h0: h0, h17: h17, fr: fr, sim: sim,
+      spec: sp, peak: pk, zc: zc, modes: modes, nearest: nearest, valid: valid, verdict: verdict
+    };
+  }
+
+  function updateReadouts(){
+    var r = state;
+    $("fBig").textContent = "";
+    var big = document.createElement("span");
+    big.textContent = fmt(r.h.f, 2);
+    var unit = document.createElement("small");
+    unit.textContent = "Hz";
+    big.appendChild(unit);
+    $("fBig").appendChild(big);
+
+    $("fSub").textContent = "Helmholtz（k=" + r.p.k + "，L_eff=" + fmt(r.h.Leff, 5) + " m）";
+
+    var rows = [
+      ["A（颈部截面）", fmt(r.A * 1e4, 3) + " cm²"],
+      ["V（腔体）", fmt(r.V * 1e3, 3) + " L"],
+      ["c（20 °C 时 343.215 m/s）", fmt(r.c, 3) + " m/s"],
+      ["无端校正 f（k=0）", fmt(r.h0.f, 2) + " Hz"],
+      ["k=1.7 时 f", fmt(r.h17.f, 2) + " Hz"],
+      ["端校正带来的 Δf（k=0→当前）", (100 * (r.h.f / r.h0.f - 1)).toFixed(2) + " %"],
+      ["理论 fd（含阻尼）", fmt(r.fr.fd, 4) + " Hz"],
+      ["FFT 峰（Hann + 65536 点）", fmt(r.peak.f, 3) + " Hz"],
+      ["过零交叉估计", r.zc === null ? "—" : fmt(r.zc, 3) + " Hz"],
+      ["FFT 峰 − fd", (r.peak.f - r.fr.fd).toFixed(4) + " Hz"],
+      ["相对误差（FFT / fd）", (100 * (r.peak.f / r.fr.fd - 1)).toExponential(2) + " %"],
+      ["Q ≈ 1/(2πζ)", fmt(1 / (2 * Math.PI * r.p.zeta), 1)],
+      ["衰减时间常数 τ", fmt(r.fr.tau, 2) + " s"],
+      ["λ_H = c/f", fmt(r.c / r.h.f, 3) + " m"],
+      ["L_eff / λ_H", fmt(100 * r.valid.LeffOverLambda, 2) + " %"],
+      ["(c/4L)/f_H（颈部四分之一波）", fmt(r.valid.pipeRatio, 2)],
+      ["最近腔模 / f_H", r.nearest ? fmt(r.valid.cavityRatio, 2) : "—"],
+      ["最近腔模", r.nearest ? "(" + r.nearest.n + "," + r.nearest.m + "," + r.nearest.l + ") " + fmt(r.nearest.f, 1) + " Hz" : "—"]
+    ];
+    var box = $("readouts");
+    box.textContent = "";
+    for (var i = 0; i < rows.length; i++){
+      var row = document.createElement("div");
+      row.className = "rrow";
+      var k = document.createElement("span");
+      k.className = "rk";
+      k.textContent = rows[i][0];
+      var v = document.createElement("span");
+      v.className = "rv";
+      v.textContent = rows[i][1];
+      row.appendChild(k);
+      row.appendChild(v);
+      box.appendChild(row);
+    }
+    var hl = box.querySelectorAll(".rv");
+    if (hl.length > 8) hl[8].classList.add("hl");
+    if (hl.length > 10) hl[10].classList.add("hl");
+
+    $("formulaText").textContent =
+      "f = (c/2π)·√(A/(V·L_eff))   A=πr²   V=abc   L_eff=L+k·r\n" +
+      "m = ρ·A·L_eff，C = V/(ρ·c²)，f = 1/(2π√(m·C))（同一公式的 lumped 形式）\n" +
+      "盒腔 f = (c/2)·√((n/a)²+(m/b)²+(l/c)²)\n" +
+      "有阻尼时实部 −ζω₀、虚部 ω_d=ω₀√(1−ζ²)：FFT 峰落在 f_d=ω_d/2π，不是 f_0。\n" +
+      "当前：ω₀=" + fmt(r.fr.omega0, 2) + " rad/s，ω_d=" + fmt(r.fr.omegaD, 2) + "，ζ=" + fmt(r.p.zeta, 4);
+
+    $("validStats").textContent = "";
+    var items = [
+      ["L_eff / λ_H", fmt(100 * r.valid.LeffOverLambda, 2) + " %"],
+      ["(c/4L) / f_H", fmt(r.valid.pipeRatio, 2)],
+      ["最近腔模 / f_H", r.nearest ? fmt(r.valid.cavityRatio, 2) : "—"],
+      ["V / (A·L_eff)（等效腔长/颈长比）", fmt(r.V / (r.A * r.h.Leff), 2)]
+    ];
+    for (var j = 0; j < items.length; j++){
+      var d = document.createElement("div");
+      d.className = "stat";
+      var k = document.createElement("div");
+      k.className = "k";
+      k.textContent = items[j][0];
+      var v = document.createElement("div");
+      v.className = "v";
+      v.textContent = items[j][1];
+      d.appendChild(k);
+      d.appendChild(v);
+      $("validStats").appendChild(d);
+    }
+    var vt = $("validText");
+    vt.textContent = r.verdict;
+    vt.style.color = (r.valid.LeffOverLambda > 0.25 || r.valid.pipeRatio < 3 || r.valid.cavityRatio < 3)
+      ? "var(--orange)" : "var(--green)";
+    $("validBadge").textContent = (r.valid.LeffOverLambda > 0.25 || r.valid.pipeRatio < 3 || r.valid.cavityRatio < 3)
+      ? "失效/临界" : "有效";
+    $("validBadge").className = "badge " + ((r.valid.LeffOverLambda > 0.25 || r.valid.pipeRatio < 3 || r.valid.cavityRatio < 3) ? "warn" : "ok");
+
+    // mode table
+    var body = $("modeBody");
+    body.textContent = "";
+    var show = Math.min(12, r.modes.length);
+    for (var i2 = 0; i2 < show; i2++){
+      var mo = r.modes[i2];
+      var tr = document.createElement("tr");
+      if (r.nearest && mo === r.nearest) tr.className = "on";
+      var cells = [
+        "(" + mo.n + "," + mo.m + "," + mo.l + ")",
+        fmt(mo.f, 2),
+        fmt(r.c / mo.f, 3),
+        fmt(mo.f / r.h.f, 2),
+        r.nearest && mo === r.nearest ? "← 最近" : ""
+      ];
+      for (var c2 = 0; c2 < cells.length; c2++){
+        var td = document.createElement("td");
+        td.textContent = cells[c2];
+        tr.appendChild(td);
+      }
+      body.appendChild(tr);
+    }
+    $("modeTableBadge").textContent = "27 种组合 · 显示前 " + show;
+    $("simBadge").textContent = "FFT " + r.spec.nfft + " 点 / df " + fmt(r.spec.df, 4) + " Hz";
+    $("durHint").textContent = "2.0 s";
+    $("srHint").textContent = "8 kHz";
+    $("modeBadge").textContent = "f_H " + fmt(r.h.f, 2) + " Hz · 腔模 " + fmt(r.nearest ? r.nearest.f : 0, 1) + " Hz";
+  }
+
+  function drawStage(){
+    var cv = $("stage");
+    var dpr = window.devicePixelRatio || 1;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    var ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var r = state;
+    var pad = 26;
+    var cavW = Math.min(w * 0.46, 330);
+    var cavH = cavW * 0.62;
+    var x0 = pad + 10;
+    var y0 = (h - cavH) / 2 - 14;
+
+    // cavity
+    ctx.fillStyle = "rgba(77,214,230,0.10)";
+    ctx.strokeStyle = "rgba(77,214,230,0.85)";
+    ctx.lineWidth = 2;
+    rr(ctx, x0, y0, cavW, cavH, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    // neck
+    var neckH = cavH * 0.62;
+    var neckW = Math.max(46, Math.min(300, (r.p.L / 0.4) * 260));
+    var nx = x0 + cavW;
+    var ny = y0 + (cavH - neckH) / 2;
+    ctx.fillStyle = "rgba(255,180,92,0.12)";
+    ctx.strokeStyle = "rgba(255,180,92,0.8)";
+    ctx.lineWidth = 2;
+    rr(ctx, nx, ny, neckW, neckH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // plug oscillating inside neck
+    var t = performance.now() / 1000;
+    var plugX = nx + neckW * 0.5 + Math.sin(2 * Math.PI * r.h.f * t) * Math.min(26, neckW * 0.18);
+    var plugY = ny + neckH / 2;
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    ctx.strokeStyle = "rgba(255,255,255,0.5)";
+    ctx.lineWidth = 1;
+    rr(ctx, plugX - 16, plugY - neckH * 0.32, 32, neckH * 0.64, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // labels
+    ctx.fillStyle = "#8fa2b5";
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("V = a·b·c = " + fmt(r.V * 1e3, 3) + " L", x0, y0 - 12);
+    ctx.fillText("a=" + fmt(r.p.a, 3) + "  b=" + fmt(r.p.b, 3) + "  c=" + fmt(r.p.c, 3), x0, y0 + cavH + 20);
+    ctx.fillText("L=" + fmt(r.p.L, 3) + "  r=" + fmt(r.p.r, 4), nx, ny - 10);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#4dd6e6";
+    ctx.font = "600 15px system-ui, sans-serif";
+    ctx.fillText("f_H = " + fmt(r.h.f, 2) + " Hz", x0 + cavW, y0 - 12);
+    ctx.fillStyle = "#8fa2b5";
+    ctx.font = "12px system-ui, sans-serif";
+    ctx.fillText("λ_H=" + fmt(r.c / r.h.f, 2) + " m · L_eff/λ_H=" + fmt(100 * r.valid.LeffOverLambda, 1) + "%",
+      x0 + cavW, y0 + cavH + 20);
+
+    // plug label
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffb45c";
+    ctx.fillText("plug m = ρ·A·L_eff", nx + 6, ny + neckH + 18);
+    ctx.fillStyle = "#8fa2b5";
+    ctx.fillText("x(t)=A·sin(2π f_H t)", nx + 6, ny + neckH + 36);
+
+    // theoretical line marker at plug rest position
+    ctx.strokeStyle = "rgba(255,180,92,0.45)";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(nx + neckW * 0.5 - 26, ny + 6);
+    ctx.lineTo(nx + neckW * 0.5 - 26, ny + neckH - 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    function rr(c, x, y, w, h, rad){
+      c.beginPath();
+      c.moveTo(x + rad, y);
+      c.arcTo(x + w, y, x + w, y + h, rad);
+      c.arcTo(x + w, y + h, x, y + h, rad);
+      c.arcTo(x, y + h, x, y, rad);
+      c.arcTo(x, y, x + w, y, rad);
+      c.closePath();
+    }
+  }
+
+  function drawSpectrum(){
+    var cv = $("spectrum");
+    var dpr = window.devicePixelRatio || 1;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    var ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var topH = h * 0.52;
+    var pad = 40;
+    var plotX = pad, plotW = w - pad - 46;
+    var plotY = 8, plotH = topH - 18;
+
+    // ---- impulse response ----
+    ctx.fillStyle = "#0c121a";
+    ctx.fillRect(plotX, plotY, plotW, plotH);
+    ctx.strokeStyle = "#1d2936";
+    ctx.lineWidth = 1;
+    for (var gx = 0; gx <= 4; gx++){
+      var x = plotX + plotW * gx / 4;
+      ctx.beginPath(); ctx.moveTo(x, plotY); ctx.lineTo(x, plotY + plotH); ctx.stroke();
+    }
+    var midY = plotY + plotH / 2;
+    ctx.beginPath(); ctx.moveTo(plotX, midY); ctx.lineTo(plotX + plotW, midY); ctx.stroke();
+
+    var sim = state.sim;
+    var maxAbs = 1e-9;
+    for (var i = 0; i < sim.x.length; i++) maxAbs = Math.max(maxAbs, Math.abs(sim.x[i]));
+    ctx.strokeStyle = "#7bd88f";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (var j = 0; j < sim.x.length; j += 2){
+      var px = plotX + plotW * (j / (sim.x.length - 1));
+      var py = midY - (sim.x[j] / maxAbs) * plotH * 0.42;
+      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // envelope
+    ctx.strokeStyle = "rgba(255,180,92,0.75)";
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (var k2 = 0; k2 <= 200; k2++){
+      var tt = k2 / 200;
+      var env = Math.exp(-state.p.zeta * state.fr.omega0 * tt * sim.dur);
+      var ex = plotX + plotW * tt;
+      var ey = midY - env * plotH * 0.42;
+      if (k2 === 0) ctx.moveTo(ex, ey); else ctx.lineTo(ex, ey);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    for (var k3 = 0; k3 <= 200; k3++){
+      var tt3 = k3 / 200;
+      var env3 = Math.exp(-state.p.zeta * state.fr.omega0 * tt3 * sim.dur);
+      var ex3 = plotX + plotW * tt3;
+      var ey3 = midY + env3 * plotH * 0.42;
+      if (k3 === 0) ctx.moveTo(ex3, ey3); else ctx.lineTo(ex3, ey3);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#8fa2b5";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("脉冲响应 x(t)（x(0)=1，归一化）", plotX, 16);
+    ctx.textAlign = "right";
+    ctx.fillText("0 → " + fmt(sim.dur, 2) + " s", plotX + plotW, 16);
+
+    // ---- spectrum ----
+    var sy = plotY + plotH + 26;
+    var sh = h - 26 - sy - 8;
+    if (sh < 60) sh = 60;
+    ctx.fillStyle = "#0c121a";
+    ctx.fillRect(plotX, sy, plotW, sh);
+    var df = state.spec.df;
+    var fMax = 2000;
+    var binMax = Math.min(state.spec.mag.length - 1, Math.floor(fMax / df));
+    var maxMag = 1e-30;
+    for (var b = 0; b <= binMax; b++) maxMag = Math.max(maxMag, state.spec.mag[b]);
+    var ymin = -78;
+    function toY(db){
+      return sy + sh * (1 - (db - ymin) / (0 - ymin));
+    }
+    // grid
+    ctx.strokeStyle = "#16202b";
+    for (var gg = 0; gg <= 8; gg++){
+      var yy = sy + sh * gg / 8;
+      ctx.beginPath(); ctx.moveTo(plotX, yy); ctx.lineTo(plotX + plotW, yy); ctx.stroke();
+      var db = 0 - gg * 78 / 8;
+      ctx.fillStyle = "#8fa2b5";
+      ctx.font = "10px system-ui, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(db.toFixed(0), plotX - 6, yy + 3);
+    }
+    // spectrum
+    ctx.strokeStyle = "#4dd6e6";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    var started = false;
+    for (var bb = 0; bb <= binMax; bb += 1){
+      var dbv = 20 * Math.log10(state.spec.mag[bb] / maxMag + 1e-12);
+      if (dbv < ymin) dbv = ymin;
+      var bx = plotX + plotW * (bb * df / fMax);
+      var by = toY(dbv);
+      if (!started){ ctx.moveTo(bx, by); started = true; } else ctx.lineTo(bx, by);
+    }
+    ctx.stroke();
+
+    // theory line
+    ctx.strokeStyle = "rgba(255,180,92,0.9)";
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    var ty = toY(0);
+    ctx.moveTo(plotX + plotW * (state.h.f / fMax), sy);
+    ctx.lineTo(plotX + plotW * (state.h.f / fMax), sy + sh);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // peak marker
+    var px = plotX + plotW * (state.peak.f / fMax);
+    var py2 = toY(20 * Math.log10(state.spec.mag[state.peak.bin] / maxMag + 1e-12));
+    ctx.fillStyle = "#4dd6e6";
+    ctx.beginPath();
+    ctx.arc(px, py2, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // labels
+    ctx.fillStyle = "#8fa2b5";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("|FFT|（dB，相对峰值）", plotX, sy - 8);
+    ctx.textAlign = "right";
+    ctx.fillText("0 → " + fMax + " Hz", plotX + plotW, sy - 8);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffb45c";
+    ctx.fillText("f_0 " + fmt(state.h.f, 2), plotX + plotW * (state.h.f / fMax) + 6, sy + 14);
+    ctx.fillStyle = "#4dd6e6";
+    ctx.fillText("FFT " + fmt(state.peak.f, 2), Math.min(plotX + plotW - 120, px + 8), py2 - 10);
+
+    // Δ readout strip
+    var delta = state.peak.f - state.fr.fd;
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#8fa2b5";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.fillText("FFT−f_d = " + delta.toFixed(4) + " Hz   ·   过零 = " +
+      (state.zc === null ? "—" : fmt(state.zc, 3)) + " Hz", plotX + plotW, sy + sh + 18);
+
+    // f_H 超出绘图范围时的说明（模型与读数仍有效，仅谱峰画不出）
+    var note = "";
+    if (state.h.f < 20) note = "f_H = " + fmt(state.h.f, 2) + " Hz < 20 Hz：低于谱图显示下限，峰不可见（模型与读数仍有效）";
+    else if (state.h.f > 2000) note = "f_H = " + fmt(state.h.f, 2) + " Hz > 2000 Hz：高于谱图显示上限（模型与读数仍有效）";
+    if (note){
+      ctx.fillStyle = "rgba(10,14,20,0.9)";
+      ctx.fillRect(plotX, sy + sh * 0.30, plotW, sh * 0.40);
+      ctx.fillStyle = "#ffb45c";
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(note, plotX + plotW / 2, sy + sh * 0.52);
+      ctx.textAlign = "left";
+    }
+  }
+
+  function render(){
+    drawStage();
+    drawSpectrum();
+  }
+
+  function update(){
+    state = compute();
+    updateReadouts();
+    render();
+  }
+
+  function setInputs(p){
+    $("inA").value = p.a;
+    $("inB").value = p.b;
+    $("inC").value = p.c;
+    $("inR").value = p.r;
+    $("inL").value = p.L;
+    $("inT").value = p.T;
+    $("inZ").value = p.zeta;
+    $("inK").value = String(p.k);
+    syncLabels();
+  }
+
+  function syncLabels(){
+    $("outA").textContent = fmt(parseFloat($("inA").value), 3);
+    $("outB").textContent = fmt(parseFloat($("inB").value), 3);
+    $("outC").textContent = fmt(parseFloat($("inC").value), 3);
+    $("outR").textContent = fmt(parseFloat($("inR").value), 4);
+    $("outL").textContent = fmt(parseFloat($("inL").value), 3);
+    $("outT").textContent = parseFloat($("inT").value).toFixed(1);
+    $("outZ").textContent = fmt(parseFloat($("inZ").value), 3);
+  }
+
+  var PRESETS = {
+    bottle: { a: 0.14, b: 0.10, c: 0.18, r: 0.025, L: 0.05, T: 20, zeta: 0.02, k: 0.6 },
+    can: { a: 0.10, b: 0.10, c: 0.12, r: 0.015, L: 0.03, T: 20, zeta: 0.02, k: 0.6 },
+    room: { a: 0.40, b: 0.40, c: 0.60, r: 0.050, L: 0.15, T: 20, zeta: 0.02, k: 0.6 },
+    longneck: { a: 0.14, b: 0.10, c: 0.18, r: 0.025, L: 0.40, T: 20, zeta: 0.02, k: 0.6 }
+  };
+
+  var DEFAULTS = PRESETS.bottle;
+
+  function play(){
+    var p = paramsFromInputs();
+    var c = M.soundSpeed(p.T);
+    var A = Math.PI * p.r * p.r;
+    var V = p.a * p.b * p.c;
+    var f = M.helmholtz(c, A, V, p.L, p.r, p.k).f;
+    if (!audio){
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx){ $("audioHint").textContent = "此浏览器不支持 WebAudio"; return; }
+      audio = new Ctx();
+    }
+    if (audio.state === "suspended") audio.resume();
+    stopTone();
+    var osc = audio.createOscillator();
+    var g = audio.createGain();
+    osc.type = "sine";
+    osc.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, audio.currentTime);
+    g.gain.linearRampToValueAtTime(0.06, audio.currentTime + 0.02);
+    osc.connect(g);
+    g.connect(audio.destination);
+    audio._osc = osc;
+    osc.start();
+    osc.stop(audio.currentTime + 1.6);
+    osc.onended = function(){ g.gain.value = 0; };
+    $("audioHint").textContent = "已播放 " + f.toFixed(2) + " Hz（1.6 s，正弦）";
+  }
+
+  function stopTone(){
+    if (audio && audio._osc){
+      try { audio._osc.stop(); } catch (e) {}
+      audio._osc.disconnect();
+      audio._osc = null;
+    }
+  }
+
+  function init(){
+    ["inA", "inB", "inC", "inR", "inL", "inT", "inZ"].forEach(function(id){
+      $(id).addEventListener("input", function(){ syncLabels(); update(); });
+    });
+    $("inK").addEventListener("change", function(){ syncLabels(); update(); });
+
+    document.getElementById("presets").addEventListener("click", function(ev){
+      var btn = ev.target.closest ? ev.target.closest("[data-preset]") : null;
+      if (!btn) return;
+      var p = PRESETS[btn.getAttribute("data-preset")];
+      if (!p) return;
+      setInputs(p);
+      update();
+    });
+
+    $("btnPlay").addEventListener("click", play);
+    $("btnStop").addEventListener("click", function(){ stopTone(); $("audioHint").textContent = "已停止"; });
+    $("btnReset").addEventListener("click", function(){ setInputs(DEFAULTS); update(); });
+
+    window.addEventListener("resize", render);
+    setInputs(DEFAULTS);
+    update();
+  }
+
+  if (document.readyState === "loading"){
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

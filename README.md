@@ -49,6 +49,7 @@
 || 光 · 可算的折射 · 双缝到 N 缝 | [fresnel-interference](fresnel-interference/) | 孔掩模标量衍射积分（梯形权重、总权重=N·a 严格相等）与远场解析式同轴画图；L 0.05→100 m 连续可拖，形状差/峰位偏移/缺级三判据；N=1 与解析 sinc² 差 8.46e-5，L=20 m 差 4.85e-4，L=0.05 m 差 8.95e-1 |
 | 声 · 可算的波 · 管道共振 | [pipe-resonance](pipe-resonance/) | 4 端部条件 + n 模式：f=m·v/(2L) 或 f=m·v/(4L)、v(20)=343.215、默认 171.607 Hz；Δx 零跨/互相关/FFT+投影三路互验（selftest 19/19、冒烟 31/31；24 组 worst 1.57e-6，3872 组 maxF 3097.8） |
 | 声 · 可算的波 · 声腔/扩音器 | [resonator-cavity](resonator-cavity/) | Helmholtz f=(c/2π)√(A/(V·L_eff)) + 盒腔 f=(c/2)√((n/a)²+(m/b)²+(l/c)²)；RK4 脉冲响应 + FFT 峰 + 过零交叉三路测 f_H，m/C_eff lumped 核对，有效性判据（默认 f_H=189.1228，FFT−f_d=−0.00146 Hz；selftest 45/45、冒烟 33/33） |
+| 声 · 可算的波 · 多普勒/波前计数 | [doppler-radar](doppler-radar/) | 延迟时刻几何：每道波前从发射点以 c 球面扩张、运动观测者截获；直达/掠过/回声三场景，波前计数与公式/过零/FFT/拍频四路核对，掠过频移过零 t=b/c，回声拍频反演速度并对照朴素近似（selftest 220/220、冒烟 60/60） |
 
 ---
 生成与维护：Hermes 夜间定时任务（每天 21:00 / 00:00 / 04:00 各开发一件）。

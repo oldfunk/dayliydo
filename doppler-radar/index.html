@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多普勒 · 波前计数与回声测速（可核对的频移）</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --bg:#0a0e14; --card:#121922; --card2:#0f151d; --line:#233040;
+    --ink:#e8eef5; --muted:#8fa2b5; --cyan:#4dd6e6; --orange:#ffb45c;
+    --green:#7bd88f; --violet:#a98cff; --red:#ff7b7b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 15% -10%,#152232 0%,var(--bg) 55%);
+    color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; line-height:1.5;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:26px 18px 48px}
+  header{margin-bottom:18px}
+  .kicker{color:var(--cyan);font-size:12px;letter-spacing:.18em;margin-bottom:8px}
+  h1{margin:0;font-size:clamp(24px,4vw,36px);font-weight:700;letter-spacing:.02em}
+  .lead{color:var(--muted);margin-top:8px;font-size:14px;max-width:960px}
+  .lead b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start}
+  @media(max-width:1020px){.grid{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:14px;padding:16px;
+    box-shadow:0 12px 40px rgba(0,0,0,.28);min-width:0;
+  }
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;font-weight:600;flex-wrap:wrap}
+  .badge{margin-left:auto;font-size:11px;font-weight:500;color:var(--cyan);
+    border:1px solid rgba(77,214,230,.32);border-radius:20px;padding:2px 9px;white-space:nowrap}
+  .badge.warn{color:var(--orange);border-color:rgba(255,180,92,.35)}
+  .badge.ok{color:var(--green);border-color:rgba(123,216,143,.35)}
+  .badge.muted{color:var(--muted);border-color:#2b3a4b}
+  canvas{display:block;width:100%}
+  #stage{height:360px}
+  #wave{height:165px}
+  #plot{height:205px}
+  @media(max-width:860px){#stage{height:290px}#wave{height:145px}#plot{height:180px}}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .dot.cyan{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .dot.orange{background:var(--orange);box-shadow:0 0 10px var(--orange)}
+  .dot.green{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .dot.white{background:#fff;box-shadow:0 0 10px #fff}
+  .line{display:inline-block;width:20px;height:0;border-top:2px solid rgba(232,238,245,.85);margin-right:6px;vertical-align:3px}
+  .line.dashed{border-top:2px dashed rgba(255,180,92,.9)}
+  .hint{color:var(--muted);font-size:12px;margin-top:10px;line-height:1.6}
+  .hint b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
+  .stat{background:#0c121a;border:1px solid #1d2936;border-radius:9px;padding:8px 10px;min-width:0}
+  .stat .k{font-size:11px;color:var(--muted);line-height:1.35}
+  .stat .v{font-size:14px;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bigrow{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:2px}
+  .bigval{font-variant-numeric:tabular-nums;font-size:clamp(28px,4vw,40px);font-weight:700;
+    color:var(--cyan);line-height:1.1;letter-spacing:-.02em;display:flex;align-items:baseline;gap:8px}
+  .bigval.orange{color:var(--orange)}
+  .bigval small{font-size:13px;color:var(--muted);font-weight:500;letter-spacing:0}
+  .sub{color:var(--muted);font-size:12.5px;margin:8px 0 0}
+  .sub b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .formula{background:#0c121a;border:1px solid #1d2936;border-radius:10px;padding:10px 12px;margin-top:12px;
+    font-size:12.5px;color:var(--muted);white-space:pre-line;line-height:1.65}
+  .formula b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .controls{margin-top:14px}
+  .ctlgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.ctlgrid{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  label b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--cyan);height:20px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:#101923;border:1px solid #243347;color:var(--muted);border-radius:7px;
+    padding:6px 10px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums;font-family:inherit}
+  .chip.on{border-color:var(--cyan);color:var(--cyan);background:#10242b}
+  .btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  button.act{background:#10242b;border:1px solid rgba(77,214,230,.45);color:var(--cyan);
+    border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button.act:hover{border-color:var(--cyan)}
+  button.ghost{background:#101923;border:1px solid #243347;color:var(--muted);
+    border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button.ghost:hover{color:var(--ink);border-color:#33465c}
+  .presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .presets .chip{font-size:11.5px;padding:5px 9px}
+  .readouts{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+  .rrow{display:flex;gap:10px;align-items:baseline;font-size:12.5px;flex-wrap:wrap}
+  .rrow .rk{color:var(--muted);min-width:200px;flex:0 0 auto}
+  .rrow .rv{color:var(--ink);font-variant-numeric:tabular-nums}
+  .rrow .rv.hl{color:var(--green)}
+  .rrow .rv.warn{color:var(--orange)}
+  .tablewrap{overflow-x:auto;border:1px solid #1d2936;border-radius:10px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:600px}
+  th,td{padding:7px 10px;text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  thead th{background:#0c121a;color:var(--muted);font-weight:500;border-bottom:1px solid #1d2936}
+  tbody tr+tr td{border-top:1px solid #16202b}
+  tbody tr.on{background:rgba(77,214,230,.09)}
+  tbody tr.on td:first-child{box-shadow:inset 2px 0 0 var(--cyan)}
+  footer{color:var(--muted);font-size:12px;margin-top:20px;max-width:1000px}
+  footer b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">2027-03 · 声 · 可算的波 · 3/3</div>
+    <h1>多普勒 · 波前计数与回声测速</h1>
+    <p class="lead">频移不靠背公式：每一道波前从<b>发射点</b>以声速 c 球面扩张，观测者沿自己的轨迹去<b>截获</b>它。把到达时刻数一遍，就得到一条完全独立于多普勒公式的实测频率；再与公式、接收波形过零、FFT 峰、拍频逐项核对。回声模式下，从拍频反演目标速度，并对照声呐常用的线性近似。</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <div class="card-head" id="stageHead">波前几何 · 运动与截获 <span class="badge" id="sceneBadge">—</span></div>
+        <canvas id="stage"></canvas>
+        <div class="legend" id="stageLegend"></div>
+        <div class="hint" id="stageHint"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head" id="waveHead">接收信号 <span class="badge ok" id="sigBadge">延迟时刻相位</span></div>
+        <canvas id="wave"></canvas>
+        <div class="legend" id="waveLegend"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head" id="plotHead">频谱 / 瞬时频移 <span class="badge" id="plotBadge">—</span></div>
+        <canvas id="plot"></canvas>
+        <div class="legend" id="plotLegend"></div>
+        <div class="hint" id="plotHint"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">不变量 · 哪些假设成立 <span class="badge ok" id="validBadge">—</span></div>
+        <div class="stats" id="validStats"></div>
+        <div class="formula" id="validText"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <div class="card-head">场景 <span class="badge muted">切换即重算</span></div>
+        <div class="chips" id="modeChips">
+          <button class="chip on" data-mode="direct" type="button">直达 · 移动源/观测者</button>
+          <button class="chip" data-mode="flyby" type="button">掠过 · 频移过零</button>
+          <button class="chip" data-mode="echo" type="button">回声 · 声呐测速</button>
+        </div>
+        <div class="presets" id="presets"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">主读数 <span class="badge ok" id="agreeBadge">—</span></div>
+        <div class="bigrow">
+          <div class="bigval" id="fBig">—<small>Hz · 波前计数</small></div>
+        </div>
+        <p class="sub" id="fSub">—</p>
+        <div class="stats" id="mainStats"></div>
+        <div class="formula" id="formulaText"></div>
+        <div class="btns">
+          <button class="act" id="btnPlay" type="button">播放接收音</button>
+          <button class="ghost" id="btnStop" type="button">停止</button>
+          <button class="ghost" id="btnReset" type="button">恢复默认</button>
+        </div>
+        <div class="hint" id="audioHint">WebAudio 本地合成，无麦克风、无网络；需点击按钮激活。</div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">参数 <span class="badge muted">实时重算</span></div>
+        <div class="controls">
+          <div class="ctlgrid">
+            <div>
+              <label for="inF0">发射基频 f₀（Hz）<b id="outF0">440</b></label>
+              <input type="range" id="inF0" min="100" max="1000" step="10" value="440">
+            </div>
+            <div>
+              <label for="inT">气温 T（°C）<b id="outT">20</b></label>
+              <input type="range" id="inT" min="0" max="40" step="1" value="20">
+            </div>
+            <div id="rowVs">
+              <label for="inVs" id="labVs">源速度 v_s（朝观测者为正，m/s）<b id="outVs">30</b></label>
+              <input type="range" id="inVs" min="-150" max="150" step="1" value="30">
+            </div>
+            <div id="rowVo">
+              <label for="inVo">观测者速度 v_o（朝源为正，m/s）<b id="outVo">0</b></label>
+              <input type="range" id="inVo" min="-150" max="150" step="1" value="0">
+            </div>
+            <div id="rowVr" style="display:none">
+              <label for="inVr">目标径向速度 v_r（朝声呐为正，m/s）<b id="outVr">30</b></label>
+              <input type="range" id="inVr" min="-150" max="150" step="1" value="30">
+            </div>
+            <div>
+              <label for="inD" id="labD">初始距离 D（m）<b id="outD">120</b></label>
+              <input type="range" id="inD" min="20" max="300" step="5" value="120">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">多路核对 <span class="badge muted">互不依赖</span></div>
+        <div class="tablewrap"><table>
+          <thead><tr><th>测量路径</th><th>读数</th><th>与公式差</th></tr></thead>
+          <tbody id="checkBody"></tbody>
+        </table></div>
+        <div class="readouts" id="readouts"></div>
+      </section>
+    </div>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+/* MODEL-BEGIN */
+var MODEL = (function(){
+  "use strict";
+  var TAU = 2 * Math.PI;
+  var SR = 12000;
+  var NFFT = 8192;
+
+  function soundSpeed(T){ return 331.3 * Math.sqrt(1 + T / 273.15); }
+
+  // 稳定求 a*x^2 + b*x + c = 0 的两根（升序）
+  function quadRoots(a, b, c){
+    if (Math.abs(a) < 1e-30) return b === 0 ? [] : [-c / b];
+    var disc = b * b - 4 * a * c;
+    if (disc < 0) return [];
+    var s = Math.sqrt(disc);
+    var q = -0.5 * (b + (b >= 0 ? s : -s));
+    if (q === 0) return [-b / (2 * a)];
+    var r1 = q / a, r2 = c / q;
+    return r1 < r2 ? [r1, r2] : [r2, r1];
+  }
+
+  // 给定发射时刻 tau，解到达时刻 t >= tau：c(t-tau)=|(O0+uO*t)-(S0+uS*tau)|
+  // 令 E=O0-S0-uS*tau，方程为 (c²-|uO|²)t²-(2E·uO+2c²tau)t+(c²tau²-|E|²)=0，物理根是较大根
+  function solveArrival(S0,uS,O0,uO,c,tau){
+    var Ex = O0[0]-S0[0]-uS[0]*tau, Ey = O0[1]-S0[1]-uS[1]*tau;
+    var a = c*c - (uO[0]*uO[0]+uO[1]*uO[1]);
+    if (a <= 0) return null;
+    var b = -(2*(Ex*uO[0]+Ey*uO[1]) + 2*c*c*tau);
+    var cc = c*c*tau*tau - (Ex*Ex+Ey*Ey);
+    var rs = quadRoots(a,b,cc);
+    var t = rs.length ? rs[rs.length-1] : null;
+    return (t === null || t < tau - 1e-9) ? null : t;
+  }
+
+  // 给定到达时刻 t，解发射时刻 tau <= t：|E-uS*tau|=c(t-tau)，E=O0+uO*t-S0
+  // 方程为 (c²-|uS|²)tau²+(-2c²t+2E·uS)tau+(c²t²-|E|²)=0，物理根是较小根
+  function solveEmit(S0,uS,O0,uO,c,t){
+    var Ex = O0[0]+uO[0]*t-S0[0], Ey = O0[1]+uO[1]*t-S0[1];
+    var a = c*c - (uS[0]*uS[0]+uS[1]*uS[1]);
+    if (a <= 0) return null;
+    var b = -2*c*c*t + 2*(Ex*uS[0]+Ey*uS[1]);
+    var cc = c*c*t*t - (Ex*Ex+Ey*Ey);
+    var rs = quadRoots(a,b,cc);
+    var tau = rs.length ? rs[0] : null;
+    return (tau === null || tau > t + 1e-9) ? null : tau;
+  }
+
+  function directCfg(p){ return { S0:[0,0], uS:[p.vs,0], O0:[p.D,0], uO:[-p.vo,0] }; }
+  function flybyCfg(p){ return { S0:[0,p.D], uS:[p.u,0], O0:[0,0], uO:[0,0] }; }
+
+  function geomRay(cfg,tau,t){
+    var sx = cfg.S0[0]+cfg.uS[0]*tau, sy = cfg.S0[1]+cfg.uS[1]*tau;
+    var ox = cfg.O0[0]+cfg.uO[0]*t, oy = cfg.O0[1]+cfg.uO[1]*t;
+    var dx = ox-sx, dy = oy-sy, r = Math.hypot(dx,dy);
+    return { sx:sx, sy:sy, ox:ox, oy:oy, nx:dx/r, ny:dy/r, r:r };
+  }
+
+  // 从几何射线直接写出的瞬时多普勒频率（n̂ 指向观测者，vs/vo 朝对方为正）
+  function formulaGeneral(c,f0,cfg,tau,t){
+    var g = geomRay(cfg,tau,t);
+    var vs = cfg.uS[0]*g.nx + cfg.uS[1]*g.ny;
+    var vo = -(cfg.uO[0]*g.nx + cfg.uO[1]*g.ny);
+    return f0*(c+vo)/(c-vs);
+  }
+  function formulaDirect(c,f0,vs,vo){ return f0*(c+vo)/(c-vs); }
+  function formulaEcho(c,f0,vr){ return f0*(c+vr)/(c-vr); }
+  function linearDirect(c,f0,vs,vo){ return f0*(1+(vo+vs)/c); }
+  function linearEcho(c,f0,vr){ return f0*(1+2*vr/c); }
+
+  // 波前表：发射 tau_k=tRef+k/f0，到达时刻由球面扩张 + 截获解出，不经过多普勒公式
+  function wavefronts(cfg,c,f0,N,kStart,tRef){
+    var out = { tau:[], t:[], res:[], n:0, maxRes:0 };
+    for (var k=0;k<N;k++){
+      var tau = tRef + (kStart+k)/f0;
+      var t = solveArrival(cfg.S0,cfg.uS,cfg.O0,cfg.uO,c,tau);
+      if (t === null) continue;
+      var g = geomRay(cfg,tau,t);
+      var res = Math.abs(g.r - c*(t-tau));
+      out.tau.push(tau); out.t.push(t); out.res.push(res);
+      if (res > out.maxRes) out.maxRes = res;
+    }
+    out.n = out.t.length;
+    return out;
+  }
+  function meanRate(times){
+    if (!times || times.length < 2) return null;
+    return (times.length-1)/(times[times.length-1]-times[0]);
+  }
+
+  // 回声波前表：声呐在原点，目标 x(t)=D-vr*t，出射命中与回波返回各自满足球面扩张
+  function echoWavefronts(c,f0,D,vr,N,kStart,tRef){
+    var out = { tau:[], tHit:[], tArr:[], dist:[], maxRes:0, n:0 };
+    for (var k=0;k<N;k++){
+      var tau = tRef + (kStart+k)/f0;
+      var tHit = (D + c*tau)/(c+vr);
+      var dist = D - vr*tHit;
+      var tArr = tHit + dist/c;
+      var r1 = Math.abs(c*(tHit-tau) - dist);
+      var r2 = Math.abs(c*(tArr-tHit) - dist);
+      out.tau.push(tau); out.tHit.push(tHit); out.tArr.push(tArr); out.dist.push(dist);
+      if (Math.max(r1,r2) > out.maxRes) out.maxRes = Math.max(r1,r2);
+    }
+    out.n = out.tArr.length;
+    return out;
+  }
+  function echoEmitTime(t,c,D,vr){
+    var alpha = (c-vr)/(c+vr);
+    return (t - (D/c)*(1+alpha))/alpha;
+  }
+
+  function fftMagnitude(re,im){
+    var n = re.length;
+    for (var i=1,j=0;i<n;i++){
+      var bit = n>>1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j){ var tr=re[i];re[i]=re[j];re[j]=tr; var ti=im[i];im[i]=im[j];im[j]=ti; }
+    }
+    for (var len=2;len<=n;len<<=1){
+      var ang = -TAU/len, wr = Math.cos(ang), wi = Math.sin(ang);
+      for (var i=0;i<n;i+=len){
+        var cr=1, ci=0;
+        for (var j=0;j<len/2;j++){
+          var ur=re[i+j], ui=im[i+j];
+          var vr=re[i+j+len/2]*cr - im[i+j+len/2]*ci;
+          var vi=re[i+j+len/2]*ci + im[i+j+len/2]*cr;
+          re[i+j]=ur+vr; im[i+j]=ui+vi;
+          re[i+j+len/2]=ur-vr; im[i+j+len/2]=ui-vi;
+          var nr=cr*wr-ci*wi; ci=cr*wi+ci*wr; cr=nr;
+        }
+      }
+    }
+    var mag = new Float64Array(n/2+1);
+    for (var k=0;k<=n/2;k++) mag[k] = Math.hypot(re[k],im[k]);
+    return mag;
+  }
+  function hannFFT(x){
+    var n=x.length, re=new Float64Array(n), im=new Float64Array(n);
+    for (var i=0;i<n;i++) re[i] = x[i]*(0.5-0.5*Math.cos(TAU*i/(n-1)));
+    return fftMagnitude(re,im);
+  }
+  function peakFreq(mag,sr,fMin,fMax){
+    var len=mag.length, df=sr/(2*(len-1));
+    var lo=Math.max(1,Math.ceil(fMin/df)), hi=Math.min(len-2,Math.floor(fMax/df));
+    if (lo>hi) return null;
+    var best=lo;
+    for (var k=lo+1;k<=hi;k++) if (mag[k]>mag[best]) best=k;
+    var y1=Math.log(mag[best-1]+1e-30), y2=Math.log(mag[best]+1e-30), y3=Math.log(mag[best+1]+1e-30);
+    var den=y1-2*y2+y3;
+    var d = Math.abs(den)>1e-30 ? 0.5*(y1-y3)/den : 0;
+    if (!isFinite(d) || Math.abs(d)>1) d=0;
+    return (best+d)*df;
+  }
+  function zeroCrossFreq(x,sr){
+    var lo=Math.floor(x.length*0.1), hi=Math.floor(x.length*0.9);
+    var first=null,last=null,count=0;
+    for (var i=lo+1;i<hi;i++){
+      if (x[i-1]<=0 && x[i]>0){
+        var tt=(i-1 + (-x[i-1]/(x[i]-x[i-1])))/sr;
+        if (first===null) first=tt;
+        last=tt; count++;
+      }
+    }
+    return count>=2 ? (count-1)/(last-first) : null;
+  }
+  // 两音混频信号 s(t) 的功率谱 s(t)^2：最强非直流峰恰为拍频 Δf（幅度 0.25 vs 其余 0.125）
+  function beatFromPower(x,sr,fMin,fMax){
+    var n=x.length, re=new Float64Array(n), im=new Float64Array(n);
+    var mean=0;
+    for (var i=0;i<n;i++) mean+=x[i]*x[i];
+    mean/=n;
+    for (var i=0;i<n;i++) re[i]=(x[i]*x[i]-mean)*(0.5-0.5*Math.cos(TAU*i/(n-1)));
+    var mag = fftMagnitude(re,im);
+    return { f:peakFreq(mag,sr,fMin||2,fMax||(sr/2-10)), mag:mag };
+  }
+  function instantaneousFreq(cfg,c,f0,t,h){
+    h = h || 1e-4;
+    var a=solveEmit(cfg.S0,cfg.uS,cfg.O0,cfg.uO,c,t-h);
+    var b=solveEmit(cfg.S0,cfg.uS,cfg.O0,cfg.uO,c,t+h);
+    if (a===null||b===null) return null;
+    return f0*(b-a)/(2*h);
+  }
+  function invVelocity(fMeas,f0,c){ return c*(fMeas-f0)/(fMeas+f0); }
+  function naiveVelocity(fMeas,f0,c){ return c*(fMeas-f0)/(2*f0); }
+
+  function makeSignal(phaseFn,sr,N,t0){
+    var x=new Float64Array(N);
+    for (var i=0;i<N;i++) x[i]=Math.sin(TAU*phaseFn(t0+i/sr));
+    return x;
+  }
+  function makeDirectSignal(cfg,c,f0,t0,sr,N){
+    return makeSignal(function(t){ return f0*solveEmit(cfg.S0,cfg.uS,cfg.O0,cfg.uO,c,t); },sr,N,t0);
+  }
+  function makeEchoSignal(c,f0,D,vr,t0,sr,N){
+    return makeSignal(function(t){ return f0*echoEmitTime(t,c,D,vr); },sr,N,t0);
+  }
+  function makeMixedSignal(c,f0,D,vr,t0,sr,N){
+    var x=new Float64Array(N);
+    for (var i=0;i<N;i++){
+      var t=t0+i/sr;
+      x[i]=0.5*(Math.sin(TAU*f0*(t-t0)) + Math.sin(TAU*f0*echoEmitTime(t,c,D,vr)));
+    }
+    return x;
+  }
+
+  function computeAll(p){
+    var sr=p.sr||SR, N=p.N||NFFT;
+    var c=soundSpeed(p.T), f0=p.f0;
+    var r={ mode:p.mode, c:c, f0:f0, sr:sr, N:N, df:sr/N, nyq:sr/2 };
+    if (p.mode==="direct"){
+      var cfg=directCfg(p);
+      // 源与观测者的相对位置 O(tau)-S(tau)=D-(v_s+v_o)tau；若会追上，把测量窗口整体挪到相遇之前
+      var crossTau=(p.vs+p.vo>0) ? p.D/(p.vs+p.vo) : null;
+      var tRef=-p.D/c - 12/f0;
+      if (crossTau!==null) tRef=Math.min(tRef, crossTau-0.005-N/f0);
+      var wf=wavefronts(cfg,c,f0,64,0,tRef);
+      var fForm=formulaDirect(c,f0,p.vs,p.vo);
+      var fLin=linearDirect(c,f0,p.vs,p.vo);
+      var crossArr=crossTau!==null ? solveArrival(cfg.S0,cfg.uS,cfg.O0,cfg.uO,c,crossTau) : null;
+      var t0=crossArr!==null ? Math.min(wf.t[0], crossArr-N/sr-0.001) : wf.t[0];
+      var sig=makeDirectSignal(cfg,c,f0,t0,sr,N);
+      var mag=hannFFT(sig);
+      r.cfg=cfg; r.wf=wf; r.sig=sig; r.mag=mag;
+      r.fForm=fForm; r.fArr=meanRate(wf.t); r.fZero=zeroCrossFreq(sig,sr);
+      r.fFFT=peakFreq(mag,sr,10,sr/2-10); r.fLin=fLin;
+    } else if (p.mode==="flyby"){
+      var u=p.u>0?p.u:1, b=p.D;
+      var fcfg=flybyCfg({D:b,u:u});
+      var tA=-2*b/u, tB=2*b/u+2*b/c, M=80;
+      var meas=[],ana=[],ts=[],maxDiff=0,maxRes=0;
+      for (var i=0;i<=M;i++){
+        var t=tA+(tB-tA)*i/M;
+        var tau=solveEmit(fcfg.S0,fcfg.uS,fcfg.O0,fcfg.uO,c,t);
+        var fm=instantaneousFreq(fcfg,c,f0,t);
+        var fa=formulaGeneral(c,f0,fcfg,tau,t);
+        ts.push(t); meas.push(fm); ana.push(fa);
+        if (tau!==null){
+          var g=geomRay(fcfg,tau,t);
+          var rr=Math.abs(g.r-c*(t-tau));
+          if (rr>maxRes) maxRes=rr;
+        }
+        if (fm!==null&&fa!==null&&Math.abs(fm-fa)>maxDiff) maxDiff=Math.abs(fm-fa);
+      }
+      var sigF=makeDirectSignal(fcfg,c,f0,tA,sr,N);
+      var magF=hannFFT(sigF);
+      // 实测过零时刻：线性插值找 f_meas - f0 的变号点
+      var tCross=null;
+      for (var j=1;j<meas.length;j++){
+        if (meas[j-1]!==null && meas[j]!==null && (meas[j-1]-f0)*(meas[j]-f0)<=0){
+          tCross=ts[j-1]+(ts[j]-ts[j-1])*(f0-meas[j-1])/(meas[j]-meas[j-1]);
+          break;
+        }
+      }
+      r.cfg=fcfg; r.u=u; r.b=b; r.tA=tA; r.tB=tB; r.ts=ts; r.meas=meas; r.ana=ana;
+      r.fMax=ana[0]; r.fMin=ana[ana.length-1]; r.maxDiff=maxDiff; r.maxRes=maxRes;
+      r.tCross=tCross; r.tCrossTheory=b/c; r.sig=sigF; r.mag=magF;
+      r.fZero=zeroCrossFreq(sigF,sr); r.fFFT=peakFreq(magF,sr,10,sr/2-10);
+    } else if (p.mode==="echo"){
+      var tRefE=-p.D/c - 12/f0;
+      var wfe=echoWavefronts(c,f0,p.D,p.vr,64,0,tRefE);
+      var fFormE=formulaEcho(c,f0,p.vr);
+      var fLinE=linearEcho(c,f0,p.vr);
+      var sigE=makeEchoSignal(c,f0,p.D,p.vr,wfe.tArr[0],sr,N);
+      var magE=hannFFT(sigE);
+      var mixed=makeMixedSignal(c,f0,p.D,p.vr,wfe.tArr[0],sr,N);
+      r.wf=wfe; r.sig=sigE; r.mag=magE; r.mixed=mixed;
+      r.fForm=fFormE; r.fArr=meanRate(wfe.tArr); r.fZero=zeroCrossFreq(sigE,sr);
+      r.fFFT=peakFreq(magE,sr,10,sr/2-10); r.fLin=fLinE;
+      // 拍频限制在高频组合（2f0、2f_echo、f0+f_echo）之下：
+      // 上限只用已知 f0 与实测 f_arr，不借用回声公式；|v|<c/2 保证 Δf < 2·min(f0,f_echo)
+      var beatHi=2*Math.min(f0, r.fArr)-12;
+      var beat=beatFromPower(mixed,sr,2,beatHi);
+      var fFromBeat = Math.abs(p.vr)<1e-9 ? f0 : f0 + (p.vr>0?1:-1)*beat.f;
+      r.beatMag=beat.mag;
+      r.fBeat=beat.f; r.fFromBeat=fFromBeat;
+      r.vInv=invVelocity(r.fArr,f0,c); r.vBeat=invVelocity(fFromBeat,f0,c);
+      r.vNaive=naiveVelocity(r.fArr,f0,c);
+    }
+    return r;
+  }
+
+  return {
+    TAU:TAU, SR:SR, NFFT:NFFT, soundSpeed:soundSpeed,
+    quadRoots:quadRoots, solveArrival:solveArrival, solveEmit:solveEmit,
+    directCfg:directCfg, flybyCfg:flybyCfg, geomRay:geomRay,
+    formulaGeneral:formulaGeneral, formulaDirect:formulaDirect, formulaEcho:formulaEcho,
+    linearDirect:linearDirect, linearEcho:linearEcho,
+    wavefronts:wavefronts, meanRate:meanRate, echoWavefronts:echoWavefronts,
+    echoEmitTime:echoEmitTime, fftMagnitude:fftMagnitude, hannFFT:hannFFT,
+    peakFreq:peakFreq, zeroCrossFreq:zeroCrossFreq, beatFromPower:beatFromPower,
+    instantaneousFreq:instantaneousFreq, invVelocity:invVelocity, naiveVelocity:naiveVelocity,
+    makeDirectSignal:makeDirectSignal, makeEchoSignal:makeEchoSignal,
+    makeMixedSignal:makeMixedSignal, computeAll:computeAll
+  };
+})();
+if (typeof globalThis !== "undefined") { globalThis.__MODEL__ = MODEL; }
+/* MODEL-END */
+</script>
+<script>
+(function(){
+  "use strict";
+  var M = window.__MODEL__;
+  var state = { mode:"direct", f0:440, T:20, D:120, vs:30, vo:0, u:60, vr:30 };
+  var res = null;
+  var animStart = 0;
+  var audio = null;
+
+  var $ = function(id){ return document.getElementById(id); };
+  var stage=$("stage"), wave=$("wave"), plot=$("plot");
+  var sctx=stage.getContext("2d"), wctx=wave.getContext("2d"), pctx=plot.getContext("2d");
+
+  function fmt(v,dec){ return (v===null||v===undefined||!isFinite(v)) ? "—" : Number(v).toFixed(dec); }
+  function signed(v,dec){ return (v===null||v===undefined||!isFinite(v)) ? "—" : (v>=0?"+":"")+Number(v).toFixed(dec); }
+  function setText(el,s){ el.textContent = s; }
+  function addRow(parent,k,v,cls){
+    var row=document.createElement("div"); row.className="rrow";
+    var a=document.createElement("span"); a.className="rk"; a.textContent=k;
+    var b=document.createElement("span"); b.className="rv"+(cls?" "+cls:""); b.textContent=v;
+    row.appendChild(a); row.appendChild(b); parent.appendChild(row);
+  }
+  function setLegend(el,items){
+    el.textContent="";
+    for (var i=0;i<items.length;i++){
+      var sp=document.createElement("span");
+      if (items[i].dot){ var d=document.createElement("i"); d.className="dot "+items[i].dot; sp.appendChild(d); }
+      else if (items[i].line){ var l=document.createElement("i"); l.className="line"+(items[i].dashed?" dashed":""); sp.appendChild(l); }
+      sp.appendChild(document.createTextNode(items[i].text));
+      el.appendChild(sp);
+    }
+  }
+  function setStats(el,items){
+    el.textContent="";
+    for (var i=0;i<items.length;i++){
+      var d=document.createElement("div"); d.className="stat";
+      var k=document.createElement("div"); k.className="k"; k.textContent=items[i][0];
+      var v=document.createElement("div"); v.className="v"; v.textContent=items[i][1];
+      d.appendChild(k); d.appendChild(v); el.appendChild(d);
+    }
+  }
+  function addCheck(tbody,label,val,diff,best){
+    var tr=document.createElement("tr"); if (best) tr.className="on";
+    var c1=document.createElement("td"); c1.textContent=label;
+    var c2=document.createElement("td"); c2.textContent=val;
+    var c3=document.createElement("td"); c3.textContent=diff;
+    tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tbody.appendChild(tr);
+  }
+  function fitCanvas(cv,ctx){
+    var dpr=Math.min(window.devicePixelRatio||1,2);
+    var w=cv.clientWidth||800, h=cv.clientHeight||300;
+    cv.width=Math.max(1,Math.round(w*dpr)); cv.height=Math.max(1,Math.round(h*dpr));
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    return {w:w,h:h};
+  }
+  function line(ctx,x1,y1,x2,y2,color,width,dash){
+    ctx.save(); ctx.strokeStyle=color; ctx.lineWidth=width||1;
+    if (dash) ctx.setLineDash(dash);
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke(); ctx.restore();
+  }
+  function arrow(ctx,x,y,dx,dy,color){
+    var L=Math.hypot(dx,dy); if (L<1e-6) return;
+    var ux=dx/L, uy=dy/L;
+    line(ctx,x,y,x+ux*30,y+uy*30,color,2);
+    ctx.save(); ctx.fillStyle=color; ctx.beginPath();
+    ctx.moveTo(x+ux*34,y+uy*34);
+    ctx.lineTo(x+ux*25-uy*5,y+uy*25+ux*5);
+    ctx.lineTo(x+ux*25+uy*5,y+uy*25-ux*5);
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  function label(ctx,text,x,y,color,align){
+    ctx.save(); ctx.font="11px system-ui,sans-serif"; ctx.fillStyle=color||"#8fa2b5";
+    ctx.textAlign=align||"left"; ctx.fillText(text,x,y); ctx.restore();
+  }
+
+  // ---------- 画布 1：波前几何 ----------
+  function drawStage(now){
+    var sz=fitCanvas(stage,sctx), W=sz.w, H=sz.h, ctx=sctx;
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle="#0b1118"; ctx.fillRect(0,0,W,H);
+    var r=res;
+    var xmin,xmax,ymin,ymax,tNow,Sx,Sy,Ox,Oy;
+    if (state.mode==="direct"){
+      var span=Math.max(state.D*1.35, 60);
+      var phase=(now-animStart)/4200; // 4.2 秒一轮
+      tNow=(phase-Math.floor(phase))*1.2-0.6;
+      Sx=state.vs*tNow; Sy=0;
+      Ox=state.D-state.vo*tNow; Oy=0;
+      var mid=(Sx+Ox)/2;
+      xmin=mid-span; xmax=mid+span;
+      var yspan=Math.min(span*0.52, 46);
+      ymin=-yspan; ymax=yspan;
+    } else if (state.mode==="flyby"){
+      var b=state.D, u=r.u;
+      var period=(r.tB-r.tA)*1000/3.2; // 3.2 秒一轮
+      var ph=(now-animStart)/period;
+      tNow=r.tA+(r.tB-r.tA)*(ph-Math.floor(ph));
+      Sx=u*tNow; Sy=b; Ox=0; Oy=0;
+      xmin=-2.3*b; xmax=2.3*b; ymin=-0.35*b; ymax=1.55*b;
+    } else {
+      var spanE=Math.max(state.D*1.3,60);
+      var perE=Math.max(2.4, Math.min(8, state.D/45))*1000;
+      var pe=(now-animStart)/perE;
+      tNow=(pe-Math.floor(pe))*perE/1000;
+      Sx=state.D-state.vr*tNow; Sy=0; Ox=0; Oy=0;
+      xmin=-0.18*spanE; xmax=spanE*1.25;
+      var yspE=Math.min(spanE*0.48,46); ymin=-yspE; ymax=yspE;
+    }
+    var padL=42,padR=16,padT=18,padB=26;
+    var sx=function(x){ return padL+(x-xmin)/(xmax-xmin)*(W-padL-padR); };
+    var sy=function(y){ return padT+(ymax-y)/(ymax-ymin)*(H-padT-padB); };
+    var scale=Math.min((W-padL-padR)/(xmax-xmin),(H-padT-padB)/(ymax-ymin));
+
+    // 网格
+    var gx=(xmax-xmin)/6;
+    for (var gi=0;gi<=6;gi++){
+      var xv=xmin+gi*gx;
+      line(ctx,sx(xv),padT,sx(xv),H-padB,"#16212d",1);
+      label(ctx,fmt(xv,0)+" m",sx(xv),H-8,"#5d7287","center");
+    }
+    for (var gj=0;gj<=4;gj++){
+      var yv=ymin+(ymax-ymin)*gj/4;
+      line(ctx,padL,sy(yv),W-padR,sy(yv),"#16212d",1);
+    }
+    line(ctx,padL,sy(0),W-padR,sy(0),"#2a3b4e",1,[4,4]);
+
+    // 波前：按当前 tNow 回溯最近 N 个发射事件
+    var count=46, dt=1/r.f0;
+    if (state.mode==="direct"){
+      var cfg=r.cfg;
+      for (var k=count;k>=0;k--){
+        var tau=tNow-k*dt;
+        var cx=cfg.S0[0]+cfg.uS[0]*tau, cy=cfg.S0[1]+cfg.uS[1]*tau;
+        var rad=r.c*(tNow-tau);
+        if (rad<=0) continue;
+        var alpha=Math.max(0.06,0.72*(1-k/count));
+        ctx.save(); ctx.strokeStyle="rgba(77,214,230,"+alpha.toFixed(3)+")"; ctx.lineWidth=1.2;
+        ctx.beginPath(); ctx.arc(sx(cx),sy(cy),rad*scale,0,M.TAU); ctx.stroke(); ctx.restore();
+      }
+      // 源/观测者轨迹
+      line(ctx,sx(-3),sy(0),sx(xmax),sy(0),"rgba(255,180,92,.35)",1,[6,5]);
+      ctx.save(); ctx.fillStyle="#ffb45c"; ctx.beginPath(); ctx.arc(sx(Sx),sy(Sy),7,0,M.TAU); ctx.fill(); ctx.restore();
+      label(ctx,"源",sx(Sx),sy(Sy)-13,"#ffb45c","center");
+      arrow(ctx,sx(Sx),sy(Sy),state.vs,0,"#ffb45c");
+      ctx.save(); ctx.fillStyle="#4dd6e6"; ctx.beginPath();
+      ctx.moveTo(sx(Ox),sy(Oy)-8); ctx.lineTo(sx(Ox)+8,sy(Oy)); ctx.lineTo(sx(Ox),sy(Oy)+8); ctx.lineTo(sx(Ox)-8,sy(Oy));
+      ctx.closePath(); ctx.fill(); ctx.restore();
+      label(ctx,"观测者",sx(Ox),sy(Oy)-14,"#4dd6e6","center");
+      arrow(ctx,sx(Ox),sy(Oy),-state.vo,0,"#4dd6e6");
+      label(ctx,"压缩区 →",sx((Sx+Ox)/2),sy(0)-16,"#7bd88f","center");
+    } else if (state.mode==="flyby"){
+      var fcfg=r.cfg;
+      line(ctx,sx(xmin),sy(b),sx(xmax),sy(b),"rgba(255,180,92,.4)",1,[6,5]);
+      line(ctx,sx(0),sy(ymin),sx(0),sy(ymax),"rgba(123,216,143,.35)",1,[4,4]);
+      label(ctx,"最近点 x=0",sx(0)+5,sy(ymin)+14,"#7bd88f");
+      for (var kf=count;kf>=0;kf--){
+        var tauf=tNow-kf*dt;
+        var cxF=fcfg.S0[0]+fcfg.uS[0]*tauf, cyF=b;
+        var radF=r.c*(tNow-tauf);
+        if (radF<=0) continue;
+        var al=Math.max(0.06,0.7*(1-kf/count));
+        ctx.save(); ctx.strokeStyle="rgba(77,214,230,"+al.toFixed(3)+")"; ctx.lineWidth=1.2;
+        ctx.beginPath(); ctx.arc(sx(cxF),sy(cyF),radF*scale,0,M.TAU); ctx.stroke(); ctx.restore();
+      }
+      ctx.save(); ctx.fillStyle="#ffb45c"; ctx.beginPath(); ctx.arc(sx(Sx),sy(Sy),7,0,M.TAU); ctx.fill(); ctx.restore();
+      label(ctx,"源",sx(Sx),sy(Sy)-13,"#ffb45c","center");
+      arrow(ctx,sx(Sx),sy(Sy),r.u,0,"#ffb45c");
+      ctx.save(); ctx.fillStyle="#4dd6e6"; ctx.beginPath();
+      ctx.moveTo(sx(0),sy(0)-8); ctx.lineTo(sx(0)+8,sy(0)); ctx.lineTo(sx(0),sy(0)+8); ctx.lineTo(sx(0)-8,sy(0));
+      ctx.closePath(); ctx.fill(); ctx.restore();
+      label(ctx,"观测者",sx(0),sy(0)+20,"#4dd6e6","center");
+    } else {
+      line(ctx,sx(0),sy(0),sx(xmax),sy(0),"rgba(255,180,92,.35)",1,[6,5]);
+      for (var ke=count;ke>=0;ke--){
+        var taue=tNow-ke*dt;
+        var radO=r.c*(tNow-taue);
+        if (radO>0){
+          var alo=Math.max(0.05,0.62*(1-ke/count));
+          ctx.save(); ctx.strokeStyle="rgba(77,214,230,"+alo.toFixed(3)+")"; ctx.lineWidth=1.2;
+          ctx.beginPath(); ctx.arc(sx(0),sy(0),radO*scale,0,M.TAU); ctx.stroke(); ctx.restore();
+        }
+        var tHit=(state.D+r.c*taue)/(r.c+state.vr);
+        var xHit=state.D-state.vr*tHit;
+        var radB=r.c*(tNow-tHit);
+        if (tNow>=tHit && radB>0){
+          var alb=Math.max(0.06,0.72*(1-ke/count));
+          ctx.save(); ctx.strokeStyle="rgba(123,216,143,"+alb.toFixed(3)+")"; ctx.lineWidth=1.3;
+          ctx.beginPath(); ctx.arc(sx(xHit),sy(0),radB*scale,0,M.TAU); ctx.stroke(); ctx.restore();
+        }
+      }
+      ctx.save(); ctx.fillStyle="#4dd6e6"; ctx.beginPath(); ctx.arc(sx(0),sy(0),7,0,M.TAU); ctx.fill(); ctx.restore();
+      label(ctx,"声呐 / 收发",sx(0),sy(0)-14,"#4dd6e6");
+      ctx.save(); ctx.fillStyle="#ffb45c"; ctx.beginPath();
+      ctx.moveTo(sx(Sx),sy(0)-8); ctx.lineTo(sx(Sx)+8,sy(0)); ctx.lineTo(sx(Sx),sy(0)+8); ctx.lineTo(sx(Sx)-8,sy(0));
+      ctx.closePath(); ctx.fill(); ctx.restore();
+      label(ctx,"目标",sx(Sx),sy(0)-14,"#ffb45c","center");
+      arrow(ctx,sx(Sx),sy(0),-state.vr,0,"#ffb45c");
+    }
+    label(ctx,"声速 c = "+fmt(r.c,2)+" m/s",padL+6,padT+12,"#8fa2b5");
+  }
+
+  // ---------- 画布 2：接收信号 ----------
+  function drawWave(){
+    var sz=fitCanvas(wave,wctx), W=sz.w, H=sz.h, ctx=wctx;
+    ctx.clearRect(0,0,W,H); ctx.fillStyle="#0b1118"; ctx.fillRect(0,0,W,H);
+    var padL=42,padR=14,padT=16,padB=24;
+    var nShow=Math.max(40,Math.min(res.sig.length,Math.round(res.sr/(res.f0*8))));
+    if (state.mode==="echo") nShow=Math.max(40,Math.min(res.sig.length,Math.round(res.sr/Math.max(30,4*Math.abs(res.fForm-res.f0)))));
+    var dur=nShow/res.sr;
+    var sx=function(t){ return padL+t/dur*(W-padL-padR); };
+    var sy=function(v){ return padT+(H-padT-padB)/2 - v*(H-padT-padB)*0.43; };
+    line(ctx,padL,sy(0),W-padR,sy(0),"#2a3b4e",1);
+    for (var gi=0;gi<=4;gi++){
+      var tv=dur*gi/4;
+      line(ctx,sx(tv),padT,sx(tv),H-padB,"#16212d",1);
+      label(ctx,fmt(tv*1000,1)+" ms",sx(tv),H-7,"#5d7287","center");
+    }
+    if (state.mode==="echo"){
+      // 混频信号 + 包络
+      ctx.save(); ctx.strokeStyle="#4dd6e6"; ctx.lineWidth=1.4; ctx.beginPath();
+      for (var i=0;i<nShow;i++){
+        var x=sx(i/res.sr), y=sy(res.mixed[i]);
+        if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke(); ctx.restore();
+      // 包络 |cos| 用局部极值平滑近似
+      ctx.save(); ctx.strokeStyle="rgba(255,180,92,.85)"; ctx.lineWidth=1.6; ctx.setLineDash([4,3]); ctx.beginPath();
+      var win=Math.max(4,Math.round(res.sr/(2*res.f0)));
+      for (var i=0;i<nShow;i+=3){
+        var lo=Math.max(0,i-win), hi=Math.min(nShow-1,i+win), mx=0;
+        for (var j=lo;j<=hi;j++) if (Math.abs(res.mixed[j])>mx) mx=Math.abs(res.mixed[j]);
+        var xx=sx(i/res.sr), yy=sy(mx);
+        if (i===0) ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);
+      }
+      ctx.stroke(); ctx.restore();
+    } else {
+      ctx.save(); ctx.strokeStyle="#4dd6e6"; ctx.lineWidth=1.4; ctx.beginPath();
+      for (var i=0;i<nShow;i++){
+        var x=sx(i/res.sr), y=sy(res.sig[i]);
+        if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke(); ctx.restore();
+    }
+    label(ctx,state.mode==="echo"?"参考振荡 + 回波（拍）":"接收声压 p(t)",padL+6,padT+11,"#8fa2b5");
+  }
+
+  // ---------- 画布 3：频谱或瞬时频移 ----------
+  function drawPlot(){
+    var sz=fitCanvas(plot,pctx), W=sz.w, H=sz.h, ctx=pctx;
+    ctx.clearRect(0,0,W,H); ctx.fillStyle="#0b1118"; ctx.fillRect(0,0,W,H);
+    var padL=46,padR=16,padT=16,padB=26;
+    if (state.mode==="flyby"){
+      var fHi=Math.max(res.fMax*1.08,res.f0*1.2), fLo=Math.max(0,res.fMin*0.92);
+      var sx=function(t){ return padL+(t-res.tA)/(res.tB-res.tA)*(W-padL-padR); };
+      var sy=function(f){ return padT+(fHi-f)/(fHi-fLo)*(H-padT-padB); };
+      for (var g=0;g<=4;g++){
+        var fv=fLo+(fHi-fLo)*g/4;
+        line(ctx,padL,sy(fv),W-padR,sy(fv),"#16212d",1);
+        label(ctx,fmt(fv,0)+" Hz",padL-5,sy(fv)+4,"#5d7287","right");
+      }
+      line(ctx,padL,sy(res.f0),W-padR,sy(res.f0),"rgba(255,180,92,.7)",1,[5,4]);
+      label(ctx,"f₀ = "+fmt(res.f0,0),W-padR-4,sy(res.f0)-5,"#ffb45c","right");
+      ctx.save(); ctx.strokeStyle="#7bd88f"; ctx.lineWidth=2; ctx.beginPath();
+      for (var i=0;i<res.ana.length;i++){
+        var x=sx(res.ts[i]), y=sy(res.ana[i]);
+        if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.fillStyle="#4dd6e6";
+      for (var i=0;i<res.meas.length;i+=2){
+        if (res.meas[i]===null) continue;
+        ctx.beginPath(); ctx.arc(sx(res.ts[i]),sy(res.meas[i]),2.2,0,M.TAU); ctx.fill();
+      }
+      ctx.restore();
+      var tc=sx(res.tCrossTheory);
+      line(ctx,tc,padT,tc,H-padB,"rgba(169,140,255,.75)",1,[3,3]);
+      label(ctx,"t=b/c",tc+4,padT+12,"#a98cff");
+      for (var g=0;g<=4;g++){
+        var tv=res.tA+(res.tB-res.tA)*g/4;
+        label(ctx,fmt(tv,2)+" s",sx(tv),H-7,"#5d7287","center");
+      }
+      return;
+    }
+    var fMaxDraw=Math.min(res.nyq-20, Math.max(1600, res.fForm*1.55, res.fFFT*1.35));
+    var sxF=function(f){ return padL+f/fMaxDraw*(W-padL-padR); };
+    var mag=res.mode==="echo"?res.beatMag:res.mag;
+    var mx=0;
+    for (var k=1;k<mag.length;k++) if (k/res.N*res.sr<=fMaxDraw && mag[k]>mx) mx=mag[k];
+    var db=function(v){ return 20*Math.log10((v+1e-12)/(mx+1e-12)); };
+    var syD=function(d){ return padT+(H-padT-padB)*(1-(Math.max(-60,d)+60)/60); };
+    for (var g=0;g<=3;g++){
+      var dv=-60*g/3;
+      line(ctx,padL,syD(dv),W-padR,syD(dv),"#16212d",1);
+      label(ctx,fmt(dv,0)+" dB",padL-5,syD(dv)+4,"#5d7287","right");
+    }
+    for (var g=0;g<=5;g++){
+      var fv=fMaxDraw*g/5;
+      line(ctx,sxF(fv),padT,sxF(fv),H-padB,"#16212d",1);
+      label(ctx,fmt(fv,0)+" Hz",sxF(fv),H-7,"#5d7287","center");
+    }
+    var srcMag=res.mode==="echo"?res.beatMag:res.mag;
+    ctx.save(); ctx.strokeStyle="#4dd6e6"; ctx.lineWidth=1.6; ctx.beginPath();
+    var started=false;
+    for (var k=1;k<srcMag.length;k++){
+      var fk=k/res.N*res.sr;
+      if (fk>fMaxDraw) break;
+      var xx=sxF(fk), yy=syD(db(srcMag[k]));
+      if (!started){ ctx.moveTo(xx,yy); started=true; } else ctx.lineTo(xx,yy);
+    }
+    ctx.stroke(); ctx.restore();
+    if (res.mode==="echo"){
+      var xb=sxF(res.fBeat);
+      line(ctx,xb,padT,xb,H-padB,"rgba(123,216,143,.85)",1,[4,4]);
+      label(ctx,"拍频 "+fmt(res.fBeat,2)+" Hz",Math.min(xb+5,W-padR-110),padT+12,"#7bd88f");
+    } else {
+      var x0=sxF(res.f0), xf=sxF(res.fForm), xm=sxF(res.fFFT);
+      line(ctx,x0,padT,x0,H-padB,"rgba(255,180,92,.75)",1,[5,4]);
+      line(ctx,xf,padT,xf,H-padB,"rgba(123,216,143,.85)",1,[3,3]);
+      label(ctx,"f₀",x0+4,padT+12,"#ffb45c");
+      label(ctx,"公式",xf+4,padT+26,"#7bd88f");
+      if (res.fFFT!==null){
+        ctx.save(); ctx.fillStyle="#4dd6e6"; ctx.beginPath(); ctx.arc(xm,padT+6,4,0,M.TAU); ctx.fill(); ctx.restore();
+      }
+    }
+  }
+
+  // ---------- 面板刷新 ----------
+  function refresh(){
+    var p={ mode:state.mode, f0:state.f0, T:state.T, D:state.D,
+      vs:state.vs, vo:state.vo, u:state.u, vr:state.vr, sr:M.SR, N:M.NFFT };
+    res=M.computeAll(p);
+    updateUI();
+    drawWave(); drawPlot();
+  }
+  function updateUI(){
+    var r=res;
+    setText($("outF0"),state.f0); setText($("outT"),state.T);
+    setText($("outVs"), state.mode==="flyby" ? state.u : state.vs); setText($("outVo"),state.vo);
+    setText($("outVr"),state.vr); setText($("outD"),state.D);
+
+    $("rowVs").style.display = state.mode==="echo" ? "none" : "";
+    $("rowVo").style.display = state.mode==="direct" ? "" : "none";
+    $("rowVr").style.display = state.mode==="echo" ? "" : "none";
+    setText($("labVs"), state.mode==="flyby"?"掠过速度 u（m/s）":"源速度 v_s（朝观测者为正，m/s）");
+    setText($("labD"), state.mode==="flyby"?"最近距离 b（m）":"初始距离 D（m）");
+
+    var tb=$("checkBody"); tb.textContent="";
+    var agree=document.getElementById("agreeBadge");
+    var mainStats=[], validStats=[];
+
+    if (state.mode==="direct"){
+      setText($("sceneBadge"),"球面扩张 + 截获");
+      setLegend($("stageLegend"),[
+        {dot:"orange",text:"移动源 S(t)"},{dot:"cyan",text:"观测者 O(t)"},
+        {line:"",text:"源轨迹"},{dot:"green",text:"波前压缩方向"}
+      ]);
+      setText($("stageHint"),"每一道青色圆环都是波前：圆心固定在「发射那一刻的源位置」，半径按 c·(t−τ) 增长。橙色源向观测者追赶自己发出的波前，前方的波前间距被挤窄，所以到达变密、频率升高。");
+      $("waveHead").firstChild.nodeValue="接收声压 p(t) · 延迟时刻相位 ";
+      setLegend($("waveLegend"),[{dot:"cyan",text:"接收信号 sin(2πf₀·τ(t))"}]);
+      $("plotHead").firstChild.nodeValue="接收频谱 · Hann 窗 8192 点 ";
+      setText($("plotBadge"),"df = "+fmt(r.df,3)+" Hz");
+      setLegend($("plotLegend"),[
+        {line:"",text:"|FFT| (dB)"},{line:"dashed",text:"发射 f₀"},
+        {dot:"green",text:"公式 f"},{dot:"cyan",text:"FFT 峰"}
+      ]);
+      setText($("plotHint"),"直达波是纯单音：公式、波前计数、过零、FFT 四条路应落在同一处。把 v_s 推高，橙色的线性近似 f₀(1+(v_o+v_s)/c) 就会明显偏离。");
+
+      var eRel=(r.fArr-r.fForm)/r.fForm;
+      setText($("fBig"),"");
+      var big=document.createElement("span"); big.textContent=fmt(r.fArr,3);
+      var sm=document.createElement("small"); sm.textContent="Hz · 波前计数";
+      $("fBig").appendChild(big); $("fBig").appendChild(sm);
+      var good=Math.abs(eRel)<1e-6;
+      agree.className="badge "+(good?"ok":"warn");
+      setText(agree,good?"公式逐位吻合":"偏差 "+fmt(eRel*100,5)+"%");
+      setText($("fSub"),"公式 f₀(c+v_o)/(c−v_s) = "+fmt(r.fForm,3)+" Hz，波前计数−公式 = "+signed(r.fArr-r.fForm,6)+" Hz（相对 "+eRel.toExponential(2)+"）");
+      setStats($("mainStats"),[
+        ["公式频率",fmt(r.fForm,3)+" Hz"],["波前计数",fmt(r.fArr,3)+" Hz"],
+        ["频率偏移 Δf",signed(r.fArr-r.f0,3)+" Hz"],["线性近似（误差）",fmt(r.fLin,2)+" Hz ("+signed((r.fLin-r.fForm)/r.fForm*100,2)+"%)"]
+      ]);
+      setText($("formulaText"),
+        "精确：f = f₀·(c+v_o)/(c−v_s) = "+fmt(r.f0,1)+"·("+fmt(r.c,3)+signed(state.vo,1)+")/("+fmt(r.c,3)+signed(-state.vs,1)+") = "+fmt(r.fForm,4)+" Hz\n"+
+        "波前间隔：Δt = (1/f₀)·(c−v_s)/(c+v_o) = "+fmt((1/r.f0)*(r.c-state.vs)/(r.c+state.vo)*1000,5)+" ms（实测 "+fmt(1000/r.fArr,5)+" ms）\n"+
+        "常用近似：f ≈ f₀(1+(v_o+v_s)/c) = "+fmt(r.fLin,4)+" Hz，只在 |v|≪c 时成立");
+
+      addCheck(tb,"公式（解析）",fmt(r.fForm,4)+" Hz","—",false);
+      addCheck(tb,"波前计数（64 个到达时刻）",fmt(r.fArr,4)+" Hz",signed(r.fArr-r.fForm,6)+" Hz",true);
+      addCheck(tb,"接收波形过零",fmt(r.fZero,4)+" Hz",signed(r.fZero-r.fForm,6)+" Hz",false);
+      addCheck(tb,"FFT 峰（抛物线插值）",fmt(r.fFFT,4)+" Hz",signed(r.fFFT-r.fForm,6)+" Hz",false);
+      addCheck(tb,"线性近似 f₀(1+(v_o+v_s)/c)",fmt(r.fLin,4)+" Hz",signed(r.fLin-r.fForm,3)+" Hz",false);
+
+      var rd=$("readouts"); rd.textContent="";
+      addRow(rd,"波前不变量 max|cΔt−|O−S||",r.wf.maxRes.toExponential(2)+" m","hl");
+      addRow(rd,"声速 c（"+state.T+" °C）",fmt(r.c,4)+" m/s");
+      addRow(rd,"压缩波长 λ前=(c−v_s)/f₀",fmt((r.c-state.vs)/r.f0,4)+" m");
+      addRow(rd,"拉伸波长 λ后=(c+v_s)/f₀",fmt((r.c+state.vs)/r.f0,4)+" m");
+      setStats($("validStats"),[
+        ["源马赫数 |v_s|/c",fmt(Math.abs(state.vs)/r.c,3)],
+        ["观测者马赫数 |v_o|/c",fmt(Math.abs(state.vo)/r.c,3)],
+        ["FFT 分辨率",fmt(r.df,3)+" Hz"],
+        ["最高频率 / 奈奎斯特",fmt(r.fForm,1)+" / "+fmt(r.nyq,0)]
+      ]);
+      var okV=Math.abs(state.vs)<0.85*r.c && Math.abs(state.vo)<0.85*r.c && r.fForm<r.nyq-20;
+      $("validBadge").className="badge "+(okV?"ok":"warn");
+      setText($("validBadge"),okV?"亚音速 · 奈奎斯特内":"越界");
+      setText($("validText"),"假设：介质（空气）静止、声速各向同性、源与观测者做匀速直线运动、亚音速（|v|<c，否则出现马赫锥且因果根改动）。\n波前不变量直接验证几何与到达时刻同源：每道波前都满足 c(t_arr−τ)=|O(t_arr)−S(τ)|，残差应落在浮点极限。");
+    } else if (state.mode==="flyby"){
+      setText($("sceneBadge"),"掠过 · 非共线");
+      setLegend($("stageLegend"),[
+        {dot:"orange",text:"掠过的源"},{dot:"cyan",text:"固定观测者"},
+        {line:"dashed",text:"最近点 x=0"},{dot:"green",text:"压缩方向"}
+      ]);
+      setText($("stageHint"),"源沿 y=b 直线掠过，最近点发生在几何时刻 t=0，但那一声要晚 b/c 才传到观测者。注意波前在运动前方变密、后方变疏。");
+      $("waveHead").firstChild.nodeValue="接收声压 p(t) · 扫频啁啾 ";
+      setLegend($("waveLegend"),[{dot:"cyan",text:"接收信号（频率随时间连续变化）"}]);
+      $("plotHead").firstChild.nodeValue="瞬时频移 f(t) · 实测点 vs 解析线 ";
+      setText($("plotBadge"),"最大差 "+fmt(r.maxDiff,5)+" Hz");
+      setLegend($("plotLegend"),[
+        {line:"",text:"解析 f₀c/(c−v_s)"},{dot:"cyan",text:"延迟时刻数值微分"},
+        {line:"dashed",text:"f₀"},{line:"",text:"t=b/c"}
+      ]);
+      setText($("plotHint"),"几何公式 f(t)=f₀c/(c−v_s(t)) 里的 v_s 是「发射瞬间」的视线分量。绿线是解析值，青点是只靠延迟时刻 τ(t) 数值微分得到的实测值，两者应逐点重合；过零时刻应等于 b/c。");
+
+      setText($("fBig"),"");
+      var bigF=document.createElement("span"); bigF.textContent=fmt(r.fMax,2);
+      var smF=document.createElement("small"); smF.textContent="Hz · 接近时最高";
+      $("fBig").appendChild(bigF); $("fBig").appendChild(smF);
+      var gf=Math.abs(r.maxDiff)<0.02 && Math.abs(r.tCross-r.tCrossTheory)<1e-3;
+      agree.className="badge "+(gf?"ok":"warn");
+      setText(agree,gf?"曲线逐点吻合":"需检查");
+      setText($("fSub"),"远离时最低 "+fmt(r.fMin,2)+" Hz，最近点处恰回到 f₀ = "+fmt(r.f0,1)+" Hz；实测曲线与解析最大差 "+fmt(r.maxDiff,6)+" Hz");
+      setStats($("mainStats"),[
+        ["接近最高 f",fmt(r.fMax,3)+" Hz"],["远离最低 f",fmt(r.fMin,3)+" Hz"],
+        ["实测过零 t",fmt(r.tCross,5)+" s"],["理论 b/c",fmt(r.tCrossTheory,5)+" s"]
+      ]);
+      setText($("formulaText"),
+        "解析（发射时刻 τ）：f(t)=f₀·c/(c + u²τ/√(u²τ²+b²))，其中 τ=τ(t) 由 c(t−τ)=√(u²τ²+b²) 解出\n"+
+        "几何最近点：t=0；频移过零（f=f₀ ⇔ τ=0）：t=b/c="+fmt(r.tCrossTheory,5)+" s，实测 "+fmt(r.tCross,5)+" s\n"+
+        "峰值比：f_max/f_min=(c+u)/(c−u) = "+fmt((r.c+r.u)/(r.c-r.u),4)+"（仅取决于马赫数）");
+
+      addCheck(tb,"解析曲线 vs 数值微分",fmt(r.maxDiff,6)+" Hz","最大绝对差",true);
+      addCheck(tb,"过零时刻实测",fmt(r.tCross,5)+" s","与 b/c 差 "+signed(r.tCross-r.tCrossTheory,6)+" s",false);
+      addCheck(tb,"接近峰值（τ→−∞ 极限）",fmt(r.f0*r.c/(r.c-r.u),3)+" Hz","—",false);
+      addCheck(tb,"远离谷值（τ→+∞ 极限）",fmt(r.f0*r.c/(r.c+r.u),3)+" Hz","—",false);
+
+      var rdf=$("readouts"); rdf.textContent="";
+      addRow(rdf,"延迟方程残差 max|c(t−τ)−r|",r.maxRes.toExponential(2)+" m","hl");
+      addRow(rdf,"马赫数 u/c",fmt(r.u/r.c,3));
+      setStats($("validStats"),[
+        ["源马赫数",fmt(r.u/r.c,3)],["最近距离 b",fmt(r.b,1)+" m"],
+        ["传播延迟 b/c",fmt(r.tCrossTheory,5)+" s"],["采样率",fmt(r.sr,0)+" Hz"]
+      ]);
+      $("validBadge").className="badge ok"; setText($("validBadge"),"非共线 · 亚音速");
+      setText($("validText"),"这里没有单一\"多普勒频率\"：视线分量随发射位置连续改变，所以接收的是扫频信号。核对方式换成逐点比较——用延迟时刻 τ(t) 的数值微分测瞬时频率，再和几何解析式比对；并额外检验频移过零是否恰好滞后 b/c。");
+    } else {
+      setText($("sceneBadge"),"双程反射");
+      setLegend($("stageLegend"),[
+        {dot:"cyan",text:"出射波前 / 声呐"},{dot:"green",text:"回波波前"},
+        {dot:"orange",text:"运动目标"}
+      ]);
+      setText($("stageHint"),"青色圆环从声呐出发撞击目标，绿色圆环从「命中那一刻的目标位置」返回。目标迎面运动时，出射与返回两段各自压缩，频移翻倍。");
+      $("waveHead").firstChild.nodeValue="混频信号与拍包络 · 参考振荡 + 回波 ";
+      setLegend($("waveLegend"),[{dot:"cyan",text:"混频"},{line:"dashed",text:"包络（峰值间隔=1/拍频）"}]);
+      $("plotHead").firstChild.nodeValue="混频功率谱 · 拍频峰 ";
+      setText($("plotBadge"),"拍频 "+fmt(r.fBeat,3)+" Hz");
+      setLegend($("plotLegend"),[{dot:"cyan",text:"|FFT(s²)| (dB)"},{line:"dashed",text:"拍频 Δf"}]);
+      setText($("plotHint"),"把参考 f₀ 与回波相加再平方：在 2·min(f₀,f_echo) 以下，s² 的最强峰恰是拍频 Δf=|f_echo−f₀|（幅度 0.25，2f₀ / 2f_echo 仅 0.125）；更高的 f₀+f_echo 同为 0.25，故用实测 f_arr 划出搜索上限。由 Δf 反演速度，不需要先知道双程公式。");
+
+      setText($("fBig"),"");
+      var bigE=document.createElement("span"); bigE.textContent=fmt(r.fArr,3);
+      var smE=document.createElement("small"); smE.textContent="Hz · 回波波前计数";
+      $("fBig").appendChild(bigE); $("fBig").appendChild(smE);
+      var eRelE=(r.fArr-r.fForm)/r.fForm;
+      var ge=Math.abs(eRelE)<1e-6;
+      agree.className="badge "+(ge?"ok":"warn");
+      setText(agree,ge?"双程逐位吻合":"偏差 "+fmt(eRelE*100,5)+"%");
+      setText($("fSub"),"双程公式 f₀(c+v_r)/(c−v_r) = "+fmt(r.fForm,3)+" Hz；拍频 "+fmt(r.fBeat,3)+" Hz，反演速度 "+fmt(r.vBeat,3)+" m/s（输入 "+fmt(state.vr,1)+" m/s）");
+      setStats($("mainStats"),[
+        ["回波公式",fmt(r.fForm,3)+" Hz"],["拍频 Δf",fmt(r.fBeat,3)+" Hz"],
+        ["反演速度 v",fmt(r.vInv,3)+" m/s"],["朴素近似速度",fmt(r.vNaive,3)+" m/s"]
+      ]);
+      setText($("formulaText"),
+        "双程：f_echo = f₀·(c+v_r)/(c−v_r) = "+fmt(r.fForm,4)+" Hz\n"+
+        "精确反演：v = c·(f−f₀)/(f+f₀) = "+fmt(r.vInv,4)+" m/s（由波前计数反演，误差 "+signed(r.vInv-state.vr,5)+" m/s）\n"+
+        "常用近似：v ≈ c·Δf/(2f₀) = "+fmt(r.vNaive,4)+" m/s，相对误差 "+signed((r.vNaive-state.vr)/(Math.abs(state.vr)<1e-9?1:state.vr)*100,2)+"%（≈v_r/c）");
+
+      addCheck(tb,"双程公式",fmt(r.fForm,4)+" Hz","—",false);
+      addCheck(tb,"回波波前计数（64 次往返）",fmt(r.fArr,4)+" Hz",signed(r.fArr-r.fForm,6)+" Hz",true);
+      addCheck(tb,"回波波形过零",fmt(r.fZero,4)+" Hz",signed(r.fZero-r.fForm,6)+" Hz",false);
+      addCheck(tb,"回波 FFT 峰",fmt(r.fFFT,4)+" Hz",signed(r.fFFT-r.fForm,6)+" Hz",false);
+      addCheck(tb,"拍频反算 f₀+Δf",fmt(r.fFromBeat,4)+" Hz",signed(r.fFromBeat-r.fForm,6)+" Hz",false);
+
+      var rdE=$("readouts"); rdE.textContent="";
+      addRow(rdE,"出射/返回球面残差",r.wf.maxRes.toExponential(2)+" m","hl");
+      addRow(rdE,"拍频→速度 "+fmt(r.vBeat,3)+" m/s","误差 "+signed(r.vBeat-state.vr,5)+" m/s");
+      addRow(rdE,"线性近似频率误差",signed(r.fLin-r.fForm,3)+" Hz");
+      setStats($("validStats"),[
+        ["目标马赫数 |v_r|/c",fmt(Math.abs(state.vr)/r.c,3)],
+        ["往返比 (c+v)/(c−v)",fmt((r.c+state.vr)/(r.c-state.vr),3)],
+        ["拍频 / df",fmt(r.fBeat/r.df,2)],
+        ["回波 / 奈奎斯特",fmt(r.fForm,1)+" / "+fmt(r.nyq,0)]
+      ]);
+      var okE=Math.abs(state.vr)<0.85*r.c && r.fForm<r.nyq-20 && r.fBeat>r.df*2;
+      $("validBadge").className="badge "+(okE?"ok":"warn");
+      setText($("validBadge"),okE?"有效拍频 · 亚音速":"速度过小或越界");
+      setText($("validText"),"假设：单基地（收发同点）、点目标镜面反射、目标沿视线匀速、|v_r|<c。\n出射命中 c(t_hit−τ)=D−v_r·t_hit 与返回 c(t_arr−t_hit)=D−v_r·t_hit 两条球面方程独立成立，把 τ 序列的返回时刻数一遍即得不依赖双程公式的 f_arr。\n拍频太小时（|Δf|≲2·df），FFT 主瓣重叠，拍频读数不可信，页面会标橙。");
+    }
+    setPresets();
+  }
+
+  var PRESETS={
+    direct:[
+      ["救护车驶近",{mode:"direct",f0:440,T:20,D:120,vs:30,vo:0}],
+      ["迎面相遇",{mode:"direct",f0:440,T:20,D:120,vs:25,vo:20}],
+      ["双双远离",{mode:"direct",f0:440,T:20,D:120,vs:-30,vo:-20}],
+      ["高速逼近（近似失准）",{mode:"direct",f0:440,T:20,D:120,vs:140,vo:0}]
+    ],
+    flyby:[
+      ["汽车掠过",{mode:"flyby",f0:440,T:20,D:40,u:60}],
+      ["近距高速掠过",{mode:"flyby",f0:520,T:20,D:20,u:120}],
+      ["远处慢掠",{mode:"flyby",f0:440,T:20,D:100,u:25}]
+    ],
+    echo:[
+      ["声呐测速 30 m/s",{mode:"echo",f0:440,T:20,D:120,vr:30}],
+      ["慢速 5 m/s",{mode:"echo",f0:440,T:20,D:120,vr:5}],
+      ["远离目标",{mode:"echo",f0:440,T:20,D:120,vr:-40}],
+      ["高速目标（近似失准）",{mode:"echo",f0:440,T:20,D:160,vr:140}]
+    ]
+  };
+  function setPresets(){
+    var box=$("presets"); box.textContent="";
+    var list=PRESETS[state.mode]||[];
+    for (var i=0;i<list.length;i++){
+      (function(item){
+        var b=document.createElement("button"); b.type="button"; b.className="chip"; b.textContent=item[0];
+        b.addEventListener("click",function(){ apply(item[1]); });
+        box.appendChild(b);
+      })(list[i]);
+    }
+  }
+  function apply(p){
+    for (var k in p) if (Object.prototype.hasOwnProperty.call(p,k)) state[k]=p[k];
+    $("inF0").value=state.f0; $("inT").value=state.T; $("inD").value=state.D;
+    $("inVs").value=state.mode==="flyby" ? state.u : state.vs;
+    $("inVo").value=state.vo;
+    $("inVr").value=state.vr;
+    var chips=document.querySelectorAll("#modeChips .chip");
+    for (var i=0;i<chips.length;i++) chips[i].className = chips[i].getAttribute("data-mode")===state.mode ? "chip on" : "chip";
+    stop(); refresh();
+  }
+
+  function bindRange(id,key){
+    $(id).addEventListener("input",function(){ state[key]=Number(this.value); refresh(); });
+  }
+  bindRange("inF0","f0"); bindRange("inT","T"); bindRange("inD","D");
+  $("inVs").addEventListener("input",function(){
+    if (state.mode==="flyby") state.u=Number(this.value); else state.vs=Number(this.value);
+    refresh();
+  });
+  bindRange("inVo","vo"); bindRange("inVr","vr");
+  var chips=document.querySelectorAll("#modeChips .chip");
+  for (var ci=0;ci<chips.length;ci++){
+    (function(ch){
+      ch.addEventListener("click",function(){ state.mode=ch.getAttribute("data-mode"); apply(state); });
+    })(chips[ci]);
+  }
+
+  function stop(){
+    if (audio && audio.osc){ try{ audio.osc.stop(); }catch(e){} audio.osc.disconnect(); audio.osc=null; }
+    setText($("audioHint"),"WebAudio 本地合成，无麦克风、无网络；需点击按钮激活。");
+  }
+  function play(){
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if (!AC){ setText($("audioHint"),"当前浏览器不支持 WebAudio，无法试听。"); return; }
+    stop();
+    if (!audio) audio={ ctx:new AC(), osc:null };
+    if (audio.ctx.state==="suspended") audio.ctx.resume();
+    var osc=audio.ctx.createOscillator(), gain=audio.ctx.createGain();
+    var f = state.mode==="flyby" ? res.f0 : res.fArr;
+    osc.type="sine"; osc.frequency.setValueAtTime(f,audio.ctx.currentTime);
+    if (state.mode==="flyby"){
+      osc.frequency.linearRampToValueAtTime(res.fMin,audio.ctx.currentTime+1.6);
+    }
+    gain.gain.setValueAtTime(0.0001,audio.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.06,audio.ctx.currentTime+0.06);
+    gain.gain.setValueAtTime(0.06,audio.ctx.currentTime+1.4);
+    gain.gain.exponentialRampToValueAtTime(0.0001,audio.ctx.currentTime+1.7);
+    osc.connect(gain); gain.connect(audio.ctx.destination);
+    osc.start(); osc.stop(audio.ctx.currentTime+1.75);
+    audio.osc=osc;
+    setText($("audioHint"),"播放中：接收频率 "+fmt(f,2)+" Hz（1.7 s，正弦）"+(state.mode==="flyby"?"，含滑音":""));
+  }
+  $("btnPlay").addEventListener("click",play);
+  $("btnStop").addEventListener("click",stop);
+  $("btnReset").addEventListener("click",function(){ apply({mode:"direct",f0:440,T:20,D:120,vs:30,vo:0,u:60,vr:30}); });
+
+  function frame(now){ drawStage(now); window.requestAnimationFrame(frame); }
+  window.addEventListener("resize",function(){ drawWave(); drawPlot(); });
+  setText($("foot"),"2027-03「声 · 可算的波」第 3 件：频移不是被画出来的，而是从每一道波前的发射点与截获时刻数出来的。直达、掠过、回声三种几何，各自给出一条能与屏幕逐项核对的恒等式。零外部依赖、纯本地单文件。");
+  animStart=performance.now();
+  refresh();
+  window.requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

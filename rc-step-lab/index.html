@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一阶暂态 · 充放电与能量账目（可核对的 RC 电路）</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --bg:#0a0e14; --card:#121922; --card2:#0f151d; --line:#233040;
+    --ink:#e8eef5; --muted:#8fa2b5; --cyan:#4dd6e6; --orange:#ffb45c;
+    --green:#7bd88f; --violet:#a98cff; --red:#ff7b7b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 15% -10%,#152232 0%,var(--bg) 55%);
+    color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; line-height:1.5;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:26px 18px 48px}
+  header{margin-bottom:18px}
+  .kicker{color:var(--cyan);font-size:12px;letter-spacing:.18em;margin-bottom:8px}
+  h1{margin:0;font-size:clamp(24px,4vw,36px);font-weight:700;letter-spacing:.02em}
+  .lead{color:var(--muted);margin-top:8px;font-size:14px;max-width:980px}
+  .lead b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start}
+  @media(max-width:1020px){.grid{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--card2));
+    border:1px solid var(--line);border-radius:14px;padding:16px;
+    box-shadow:0 12px 40px rgba(0,0,0,.28);min-width:0;
+  }
+  .card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;font-weight:600;flex-wrap:wrap}
+  .badge{margin-left:auto;font-size:11px;font-weight:500;color:var(--cyan);
+    border:1px solid rgba(77,214,230,.32);border-radius:20px;padding:2px 9px;white-space:nowrap}
+  .badge.warn{color:var(--orange);border-color:rgba(255,180,92,.35)}
+  .badge.ok{color:var(--green);border-color:rgba(123,216,143,.35)}
+  .badge.muted{color:var(--muted);border-color:#2b3a4b}
+  canvas{display:block;width:100%}
+  #circuit{height:230px}
+  #scope{height:265px}
+  #energy{height:118px}
+  @media(max-width:860px){#circuit{height:200px}#scope{height:220px}#energy{height:110px}}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+  .dot.cyan{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .dot.orange{background:var(--orange);box-shadow:0 0 10px var(--orange)}
+  .dot.green{background:var(--green);box-shadow:0 0 10px var(--green)}
+  .dot.white{background:#fff;box-shadow:0 0 10px #fff}
+  .line{display:inline-block;width:20px;height:0;border-top:2px solid rgba(232,238,245,.85);margin-right:6px;vertical-align:3px}
+  .line.dashed{border-top:2px dashed rgba(255,180,92,.9)}
+  .hint{color:var(--muted);font-size:12px;margin-top:10px;line-height:1.6}
+  .hint b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:12px}
+  .stat{background:#0c121a;border:1px solid #1d2936;border-radius:9px;padding:8px 10px;min-width:0}
+  .stat .k{font-size:11px;color:var(--muted);line-height:1.35}
+  .stat .v{font-size:14px;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bigrow{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:2px}
+  .bigval{font-variant-numeric:tabular-nums;font-size:clamp(28px,4vw,40px);font-weight:700;
+    color:var(--cyan);line-height:1.1;letter-spacing:-.02em;display:flex;align-items:baseline;gap:8px}
+  .bigval.orange{color:var(--orange)}
+  .bigval small{font-size:13px;color:var(--muted);font-weight:500;letter-spacing:0}
+  .sub{color:var(--muted);font-size:12.5px;margin:8px 0 0}
+  .sub b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .formula{background:#0c121a;border:1px solid #1d2936;border-radius:10px;padding:10px 12px;margin-top:12px;
+    font-size:12.5px;color:var(--muted);white-space:pre-line;line-height:1.65}
+  .formula b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .controls{margin-top:14px}
+  .ctlgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.ctlgrid{grid-template-columns:1fr}}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  label b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--cyan);height:20px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:#101923;border:1px solid #243347;color:var(--muted);border-radius:7px;
+    padding:6px 10px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums;font-family:inherit}
+  .chip.on{border-color:var(--cyan);color:var(--cyan);background:#10242b}
+  .btns{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  button.act{background:#10242b;border:1px solid rgba(77,214,230,.45);color:var(--cyan);
+    border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button.act:hover{border-color:var(--cyan)}
+  button.ghost{background:#101923;border:1px solid #243347;color:var(--muted);
+    border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+  button.ghost:hover{color:var(--ink);border-color:#33465c}
+  .presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .presets .chip{font-size:11.5px;padding:5px 9px}
+  .readouts{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+  .rrow{display:flex;gap:10px;align-items:baseline;font-size:12.5px;flex-wrap:wrap}
+  .rrow .rk{color:var(--muted);min-width:196px;flex:0 0 auto}
+  .rrow .rv{color:var(--ink);font-variant-numeric:tabular-nums}
+  .rrow .rv.hl{color:var(--green)}
+  .rrow .rv.warn{color:var(--orange)}
+  .hidden{display:none}
+  footer{color:var(--muted);font-size:12px;margin-top:20px;max-width:1000px}
+  footer b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">2027-04 · 电 · 可算的电路 · 1/3</div>
+    <h1>一阶暂态 · 充放电与能量账目</h1>
+    <p class="lead">电容电压不必只靠指数公式画出来：本作同时跑<b>闭式解析解</b>与<b>事件对齐的 RK4 节点积分</b>，再用<b>初斜率</b>与<b>半衰期</b>各自独立量一次 τ；最后把电源做的功、电阻耗散、电容储能变化逐项对账，看能量是不是真的一分不差。</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <div class="card-head" id="circuitHead">电路 · 电流与电荷 <span class="badge ok" id="circuitBadge">—</span></div>
+        <canvas id="circuit"></canvas>
+        <div class="hint" id="circuitHint"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head" id="scopeHead">示波 · 解析曲线 vs 数值积分 <span class="badge" id="scopeBadge">—</span></div>
+        <canvas id="scope"></canvas>
+        <div class="legend">
+          <span><i class="line dashed"></i>激励 V<sub>s</sub>(t)</span>
+          <span><i class="line"></i>解析 V<sub>C</sub>(t)</span>
+          <span><i class="dot cyan"></i>RK4 数值采样</span>
+          <span><i class="dot orange"></i>半衰点 / τ 点</span>
+        </div>
+        <div class="hint" id="scopeHint"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">能量账目 · 电源做功的去向 <span class="badge ok" id="energyBadge">—</span></div>
+        <canvas id="energy"></canvas>
+        <div class="hint" id="energyHint"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">不变量 · 哪些恒等式成立 <span class="badge ok" id="validBadge">—</span></div>
+        <div class="stats" id="validStats"></div>
+        <div class="formula" id="validText"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <div class="card-head">场景 <span class="badge muted">切换即重算</span></div>
+        <div class="chips" id="modeChips">
+          <button class="chip on" data-mode="step" type="button">阶跃 · 充放电</button>
+          <button class="chip" data-mode="square" type="button">方波 · 稳态纹波</button>
+          <button class="chip" data-mode="thevenin" type="button">分压源 · 戴维南等效</button>
+        </div>
+        <div class="presets" id="presets"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">主读数 <span class="badge ok" id="agreeBadge">—</span></div>
+        <div class="bigrow">
+          <div class="bigval" id="tauBig"><span id="tauVal">—</span><small id="tauUnit">ms · 时间常数 τ = R·C</small></div>
+        </div>
+        <p class="sub" id="tauSub">—</p>
+        <div class="stats" id="mainStats"></div>
+        <div class="formula" id="formulaText"></div>
+        <div class="btns">
+          <button class="act" id="btnPlay" type="button">播放时间扫描</button>
+          <button class="ghost" id="btnStop" type="button">停在终态</button>
+          <button class="ghost" id="btnReset" type="button">恢复默认</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">参数 <span class="badge muted">实时重算</span></div>
+        <div class="controls">
+          <div class="ctlgrid">
+            <div id="rowVs">
+              <label for="inVs">电源电压 V<sub>s</sub>（V）<b id="outVs">12</b></label>
+              <input type="range" id="inVs" min="1" max="24" step="0.5" value="12">
+            </div>
+            <div id="rowR">
+              <label for="inR">串联电阻 R（Ω）<b id="outR">1000</b></label>
+              <input type="range" id="inR" min="100" max="10000" step="100" value="1000">
+            </div>
+            <div id="rowC">
+              <label for="inC">电容 C（µF）<b id="outC">220</b></label>
+              <input type="range" id="inC" min="10" max="1000" step="10" value="220">
+            </div>
+            <div id="rowV0">
+              <label for="inV0">初始电压 V₀（V）<b id="outV0">0</b></label>
+              <input type="range" id="inV0" min="0" max="20" step="0.5" value="0">
+            </div>
+            <div id="rowPeriod" class="hidden">
+              <label for="inPeriod">方波周期 P（τ 倍）<b id="outPeriod">4</b></label>
+              <input type="range" id="inPeriod" min="0.5" max="12" step="0.5" value="4">
+            </div>
+            <div id="rowDuty" class="hidden">
+              <label for="inDuty">高电平占空比 D<b id="outDuty">0.50</b></label>
+              <input type="range" id="inDuty" min="0.1" max="0.9" step="0.05" value="0.5">
+            </div>
+            <div id="rowRa" class="hidden">
+              <label for="inRa">上臂电阻 R<sub>a</sub>（Ω）<b id="outRa">1000</b></label>
+              <input type="range" id="inRa" min="100" max="10000" step="100" value="1000">
+            </div>
+            <div id="rowRb" class="hidden">
+              <label for="inRb">下臂电阻 R<sub>b</sub>（Ω）<b id="outRb">1000</b></label>
+              <input type="range" id="inRb" min="100" max="10000" step="100" value="1000">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">逐项核对表 <span class="badge muted">不借用同一条公式</span></div>
+        <div class="readouts" id="readouts"></div>
+      </section>
+    </div>
+  </div>
+
+  <footer><b>提示：</b>τ = R·C 用 Ω·µF 换算为毫秒。方波模式把开关时刻作为积分分段点，避免 RK4 跨跳变降阶；分压源模式用 Ra、Rb 两个独立支路直接列节点方程，再与戴维南化简对照。</footer>
+</div>
+
+<script>
+/* MODEL-BEGIN */
+const MODEL = (function () {
+  "use strict";
+  const LN2 = Math.LN2;
+
+  function tauOf(R, C_uF) { return R * C_uF * 1e-6; }
+
+  function rk4Step(f, t, V, dt) {
+    const k1 = f(t, V);
+    const k2 = f(t + dt / 2, V + dt * k1 / 2);
+    const k3 = f(t + dt / 2, V + dt * k2 / 2);
+    const k4 = f(t + dt, V + dt * k3);
+    return V + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6;
+  }
+
+  function makeConfig(raw) {
+    const mode = raw.mode || "step";
+    const R = raw.R === undefined ? 1000 : raw.R;
+    const C = raw.C === undefined ? 220 : raw.C;
+    const Vs = raw.Vs === undefined ? 12 : raw.Vs;
+    const V0 = raw.V0 === undefined ? 0 : raw.V0;
+    const duty = raw.duty === undefined ? 0.5 : raw.duty;
+    const tau = tauOf(R, C);
+    const period = (raw.period === undefined ? 4 : raw.period) * tau;
+    const Ra = raw.Ra === undefined ? R : raw.Ra;
+    const Rb = raw.Rb === undefined ? R : raw.Rb;
+    const Vth = mode === "thevenin" ? Vs * Rb / (Ra + Rb) : Vs;
+    const Rth = mode === "thevenin" ? (Ra * Rb) / (Ra + Rb) : R;
+    const tauEff = mode === "thevenin" ? tauOf(Rth, C) : tau;
+    const span = mode === "square" ? Math.max(6 * period, 14 * tauEff) : 6 * tauEff;
+    const steps = raw.steps === undefined
+      ? Math.max(1800, Math.min(6000, Math.ceil(span / tauEff * 250)))
+      : raw.steps;
+    return {
+      mode: mode, R: R, C: C, Vs: Vs, V0: V0, duty: duty,
+      period: period, Ra: Ra, Rb: Rb, Vth: Vth, Rth: Rth,
+      tau: tau, tauEff: tauEff, span: span, steps: steps
+    };
+  }
+
+  function sourceAt(cfg, t) {
+    if (cfg.mode === "square") {
+      const ph = ((t % cfg.period) + cfg.period) % cfg.period;
+      return ph < cfg.duty * cfg.period ? cfg.Vs : 0;
+    }
+    return cfg.Vs;
+  }
+
+  // 节点方程：C dV/dt = (Vs(t) - V)/R  （分压源模式改为两支路）
+  function deriv(cfg, t, V) {
+    if (cfg.mode === "thevenin") {
+      return ((cfg.Vs - V) / cfg.Ra - V / cfg.Rb) / (cfg.C * 1e-6);
+    }
+    return (sourceAt(cfg, t) - V) / cfg.tau;
+  }
+
+  // 开关时刻列表：把源跳变点设为积分分段边界，每段内源为常数
+  function breakpoints(cfg) {
+    const out = [0];
+    if (cfg.mode === "square") {
+      const P = cfg.period, d = cfg.duty;
+      for (let k = 0; ; k++) {
+        const hi = (k + d) * P, lo = (k + 1) * P;
+        if (hi < cfg.span - 1e-14) out.push(hi);
+        if (lo < cfg.span - 1e-14) out.push(lo);
+        else break;
+      }
+    }
+    out.push(cfg.span);
+    return out;
+  }
+
+  function simulateTrace(cfg) {
+    const bp = breakpoints(cfg);
+    const dtTarget = cfg.span / cfg.steps;
+    const t = [], v = [], vs = [], iC = [], iRa = [], iRb = [], ranges = [];
+    let V = cfg.V0;
+    for (let s = 0; s < bp.length - 1; s++) {
+      const a = bp[s], b = bp[s + 1], len = b - a;
+      let n = Math.max(2, Math.ceil(len / dtTarget));
+      if (n % 2) n++; // 每段偶数个小区间，便于复合辛普森积分
+      const dt = len / n;
+      const src = sourceAt(cfg, a + dt / 2);
+      const Vin = cfg.mode === "square" ? src : cfg.Vs;
+      const from = t.length === 0 ? 0 : t.length - 1; // 上一段末尾的边界点（V 连续）
+      for (let k = 0; k <= n; k++) {
+        const tk = a + k * dt;
+        if (!(s > 0 && k === 0)) { // 分段边界只记一次，但仍须推进积分
+          const curC = cfg.mode === "thevenin"
+            ? (cfg.Vs - V) / cfg.Ra - V / cfg.Rb
+            : (Vin - V) / cfg.R;
+          t.push(tk); v.push(V);
+          vs.push(cfg.mode === "square" ? Vin : cfg.Vs);
+          iC.push(curC);
+          iRa.push((cfg.Vs - V) / cfg.Ra);
+          iRb.push(V / cfg.Rb);
+        }
+        if (k < n) V = rk4Step(function (tt, vv) {
+          return cfg.mode === "thevenin"
+            ? ((cfg.Vs - vv) / cfg.Ra - vv / cfg.Rb) / (cfg.C * 1e-6)
+            : (Vin - vv) / cfg.tau;
+        }, tk, V, dt);
+      }
+      ranges.push({ from: from, to: t.length - 1, Vin: Vin });
+    }
+    return { t: t, v: v, vs: vs, iC: iC, iRa: iRa, iRb: iRb, ranges: ranges };
+  }
+
+  // 闭式解析：阶跃/戴维南为单指数，方波为逐半周期解析递推
+  function analyticAt(cfg, t) {
+    if (t <= 0) return cfg.V0;
+    if (cfg.mode !== "square") {
+      return cfg.Vth + (cfg.V0 - cfg.Vth) * Math.exp(-t / cfg.tauEff);
+    }
+    let V = cfg.V0, cur = 0;
+    const P = cfg.period, d = cfg.duty;
+    while (cur < t - 1e-15) {
+      const hiEnd = Math.min(t, (cur / P + d) * P);
+      const dt1 = Math.max(0, hiEnd - cur);
+      if (dt1 > 0) V = cfg.Vs + (V - cfg.Vs) * Math.exp(-dt1 / cfg.tau);
+      cur = hiEnd;
+      if (cur >= t - 1e-15) break;
+      const loEnd = Math.min(t, (Math.floor(cur / P + 1e-12) + 1) * P);
+      const dt2 = Math.max(0, loEnd - cur);
+      if (dt2 > 0) V = V * Math.exp(-dt2 / cfg.tau);
+      cur = loEnd;
+    }
+    return V;
+  }
+
+  function steady(cfg) {
+    if (cfg.mode === "square") {
+      const P = cfg.period, d = cfg.duty, tau = cfg.tau;
+      const a = Math.exp(-d * P / tau), b = Math.exp(-(1 - d) * P / tau);
+      const g = a * b;
+      const Vhi = cfg.Vs * (1 - a) / (1 - g);
+      const Vlo = Vhi * b;
+      return {
+        Vinf: Vhi, Vhi: Vhi, Vlo: Vlo, ripple: Vhi - Vlo,
+        Vavg: d * cfg.Vs, tau: cfg.tauEff
+      };
+    }
+    return { Vinf: cfg.Vth, Vhi: cfg.Vth, Vlo: cfg.Vth, ripple: 0, Vavg: cfg.Vth, tau: cfg.tauEff };
+  }
+
+  function maxAnalyticError(cfg, trace) {
+    let mx = 0, at = 0;
+    for (let k = 0; k < trace.t.length; k++) {
+      const e = Math.abs(trace.v[k] - analyticAt(cfg, trace.t[k]));
+      if (e > mx) { mx = e; at = trace.t[k]; }
+    }
+    return { max: mx, rel: mx / Math.max(cfg.Vs, 1e-12), at: at };
+  }
+
+  // 独立测 τ：t=0 处五点前向差分（O(dt⁴)）与半衰过零插值
+  function measureTau(cfg, trace, st) {
+    const nFit = Math.min(4, trace.t.length - 1);
+    const h = trace.t[1] - trace.t[0];
+    let slope;
+    if (nFit === 4) {
+      // 5 点前向差分：(25V0 - 48V1 + 36V2 - 16V3 + 3V4) / (12h)
+      slope = (25 * trace.v[0] - 48 * trace.v[1] + 36 * trace.v[2]
+        - 16 * trace.v[3] + 3 * trace.v[4]) / (12 * h);
+    } else {
+      slope = (trace.v[1] - trace.v[0]) / h;
+    }
+    // 初斜率只由 t=0 附近的源决定：dV/dt|₀=(V_th−V₀)/(R_th·C)
+    const initSlopeTarget = cfg.Vth - cfg.V0;
+    const slopeTau = Math.abs(slope) > 1e-15 ? Math.abs(initSlopeTarget / slope) : NaN;
+
+    let halfTime = NaN, halfTau = NaN;
+    const deltaV = st.Vinf - cfg.V0;
+    if (cfg.mode !== "square" && !isNaN(deltaV) && Math.abs(deltaV) > 1e-12) {
+      const target = cfg.V0 + deltaV / 2;
+      for (let k = 1; k < trace.v.length; k++) {
+        const a = trace.v[k - 1], b = trace.v[k];
+        if ((a - target) * (b - target) <= 0 && a !== b) {
+          const f = (target - a) / (b - a);
+          halfTime = trace.t[k - 1] + f * (trace.t[k] - trace.t[k - 1]);
+          halfTau = halfTime / LN2;
+          break;
+        }
+      }
+    }
+    return { slope: slope, slopeTau: slopeTau, halfTime: halfTime, halfTau: halfTau };
+  }
+
+  // 复合积分：等距段用辛普森 1/3（O(dt⁴)），余下用梯形
+  function integrate(x, y) {
+    let total = 0, i = 0;
+    while (i < x.length - 1) {
+      const dx = x[i + 1] - x[i];
+      const tol = 1e-12 * Math.max(dx, 1e-18);
+      let j = i + 1;
+      while (j + 1 < x.length && Math.abs((x[j + 1] - x[j]) - dx) <= tol) j++;
+      const n = j - i;
+      if (n >= 2 && n % 2 === 0) {
+        let s = y[i] + y[j];
+        for (let k = i + 1; k < j; k++) s += ((k - i) % 2 ? 4 : 2) * y[k];
+        total += dx * s / 3;
+        i = j;
+      } else {
+        total += dx * (y[i] + y[i + 1]) / 2;
+        i = i + 1;
+      }
+    }
+    return total;
+  }
+
+  // 能量账目：按积分分段做复合辛普森（跳变点取该段的左/右极限），核对 W_source = E_R + ΔE_C
+  function energyLedger(cfg, trace) {
+    const C = cfg.C * 1e-6;
+    let W = 0, ERa = 0, ERb = 0, ER = 0;
+    for (let s = 0; s < trace.ranges.length; s++) {
+      const rg = trace.ranges[s], xs = [], pW = [], pRa = [], pRb = [], pR = [];
+      for (let k = rg.from; k <= rg.to; k++) {
+        const V = trace.v[k], t = trace.t[k];
+        xs.push(t);
+        if (cfg.mode === "thevenin") {
+          const iRa = (cfg.Vs - V) / cfg.Ra, iRb = V / cfg.Rb;
+          pW.push(cfg.Vs * iRa);
+          pRa.push(iRa * iRa * cfg.Ra);
+          pRb.push(iRb * iRb * cfg.Rb);
+        } else {
+          const i = (rg.Vin - V) / cfg.R;
+          pW.push(rg.Vin * i);
+          pRa.push(i * i * cfg.R);
+          pR.push(i * i * cfg.R);
+        }
+      }
+      W += integrate(xs, pW);
+      ERa += integrate(xs, pRa);
+      if (cfg.mode === "thevenin") ERb += integrate(xs, pRb);
+      else ER += integrate(xs, pR);
+    }
+    if (cfg.mode === "thevenin") ER = ERa + ERb;
+    const dEC = 0.5 * C * (trace.v[trace.v.length - 1] ** 2 - cfg.V0 ** 2);
+    const resid = W - ER - dEC;
+    const scale = Math.max(Math.abs(W), Math.abs(ER), Math.abs(dEC), 1e-18);
+    const out = {
+      W: W, ER: ER, ERa: ERa, ERb: ERb, dEC: dEC,
+      resid: resid, relResid: Math.abs(resid) / scale
+    };
+    if (cfg.mode !== "square") {
+      // 解析终值 V(T) 给出的闭式能量（不经过数值积分）
+      const VT = cfg.Vth + (cfg.V0 - cfg.Vth) * Math.exp(-cfg.span / cfg.tauEff);
+      out.VT = VT;
+      if (cfg.mode === "step") {
+        out.ERclosed = 0.5 * C * ((cfg.Vs - cfg.V0) ** 2 - (cfg.Vs - VT) ** 2);
+        out.Wclosed = cfg.Vs * C * (VT - cfg.V0);
+      } else {
+        // 分压源：i_Ra = V_s/(Rₐ+R_b) + (V_th−V₀)e^(−t/τ)/Rₐ 的解析积分
+        const A = cfg.Vth - cfg.V0;
+        out.Wclosed = cfg.Vs * (cfg.Vs / (cfg.Ra + cfg.Rb) * cfg.span +
+          (A / cfg.Ra) * cfg.tauEff * (1 - Math.exp(-cfg.span / cfg.tauEff)));
+        out.ERclosed = out.Wclosed - 0.5 * C * (VT ** 2 - cfg.V0 ** 2);
+      }
+    }
+    return out;
+  }
+
+  function squareChecks(cfg, trace, st) {
+    const rs = trace.ranges;
+    const last = Math.max(0, rs.length - 4); // 末 4 段 = 2 个完整周期
+    const from = rs[last].from, end = rs[rs.length - 1].to;
+    const xs = trace.t.slice(from, end + 1);
+    const ys = trace.v.slice(from, end + 1);
+    const us = trace.vs.slice(from, end + 1);
+    const len = xs[xs.length - 1] - xs[0];
+    const avgV = integrate(xs, ys) / len;
+    const avgVs = integrate(xs, us) / len;
+    let vmin = Infinity, vmax = -Infinity;
+    for (let k = 0; k < ys.length; k++) {
+      if (ys[k] < vmin) vmin = ys[k];
+      if (ys[k] > vmax) vmax = ys[k];
+    }
+    return {
+      avgV: avgV, avgVs: avgVs, vmin: vmin, vmax: vmax,
+      rippleMeas: vmax - vmin, rippleTheory: st.ripple,
+      chargeDrift: cfg.C * 1e-6 * (trace.v[trace.v.length - 1] - trace.v[from])
+    };
+  }
+
+  return {
+    LN2: LN2, tauOf: tauOf, rk4Step: rk4Step, makeConfig: makeConfig,
+    sourceAt: sourceAt, deriv: deriv, breakpoints: breakpoints,
+    simulateTrace: simulateTrace, analyticAt: analyticAt, steady: steady,
+    maxAnalyticError: maxAnalyticError, measureTau: measureTau,
+    energyLedger: energyLedger, squareChecks: squareChecks, integrate: integrate
+  };
+})();
+/* MODEL-END */
+
+(function () {
+  "use strict";
+  const M = MODEL;
+  const $ = function (id) { return document.getElementById(id); };
+  const DEFAULTS = {
+    mode: "step", Vs: 12, R: 1000, C: 220, V0: 0,
+    period: 4, duty: 0.5, Ra: 1000, Rb: 1000
+  };
+  let state = Object.assign({}, DEFAULTS);
+  let result = null;
+  let animT = null, animLast = 0;
+
+  const PRESETS = {
+    step: [
+      { name: "默认 12V / 1kΩ / 220µF", p: { Vs: 12, R: 1000, C: 220, V0: 0 } },
+      { name: "带初压放电", p: { Vs: 3, R: 2200, C: 470, V0: 15 } },
+      { name: "大时间常数", p: { Vs: 9, R: 6800, C: 680, V0: 0 } },
+      { name: "快充 100Ω", p: { Vs: 5, R: 100, C: 100, V0: 0 } }
+    ],
+    square: [
+      { name: "对称方波 D=0.5", p: { Vs: 10, R: 1000, C: 220, V0: 0, period: 4, duty: 0.5 } },
+      { name: "窄脉冲 D=0.2", p: { Vs: 12, R: 1000, C: 220, V0: 0, period: 4, duty: 0.2 } },
+      { name: "高频小纹波", p: { Vs: 5, R: 1000, C: 470, V0: 0, period: 0.8, duty: 0.5 } }
+    ],
+    thevenin: [
+      { name: "等臂分压 1k/1k", p: { Vs: 12, Ra: 1000, Rb: 1000, C: 220, V0: 0 } },
+      { name: "重载压降 1k/220Ω", p: { Vs: 12, Ra: 1000, Rb: 220, C: 470, V0: 0 } },
+      { name: "高内阻 4.7k/1k", p: { Vs: 9, Ra: 4700, Rb: 1000, C: 330, V0: 0 } }
+    ]
+  };
+
+  function setText(el, s) { if (el) el.textContent = String(s); }
+  function fmt(x, dig) {
+    if (x === null || x === undefined || !isFinite(x)) return "—";
+    const d = dig === undefined ? 4 : dig;
+    if (Math.abs(x) < 1e-12) return "0";
+    if (Math.abs(x) >= 1e5 || Math.abs(x) < 1e-3) return x.toExponential(Math.max(2, d - 1));
+    return x.toFixed(d);
+  }
+  function fmtTime(t) {
+    if (!isFinite(t)) return "—";
+    if (t < 1e-3) return fmt(t * 1e6, 1) + " µs";
+    if (t < 1) return fmt(t * 1e3, 2) + " ms";
+    return fmt(t, 3) + " s";
+  }
+  function fmtEnergy(J) {
+    if (!isFinite(J)) return "—";
+    const mJ = J * 1000;
+    if (Math.abs(mJ) < 1e-4) return fmt(J * 1e6, 3) + " µJ";
+    return fmt(mJ, 4) + " mJ";
+  }
+  function setBadge(el, text, cls) {
+    if (!el) return;
+    el.className = "badge" + (cls ? " " + cls : "");
+    setText(el, text);
+  }
+  function addStat(container, k, v) {
+    const d = document.createElement("div");
+    d.className = "stat";
+    const a = document.createElement("div"); a.className = "k"; a.textContent = k;
+    const b = document.createElement("div"); b.className = "v"; b.textContent = v;
+    d.appendChild(a); d.appendChild(b); container.appendChild(d);
+  }
+  function addRow(container, k, v, cls) {
+    const d = document.createElement("div");
+    d.className = "rrow";
+    const a = document.createElement("span"); a.className = "rk"; a.textContent = k;
+    const b = document.createElement("span"); b.className = "rv" + (cls ? " " + cls : ""); b.textContent = v;
+    d.appendChild(a); d.appendChild(b); container.appendChild(d);
+  }
+  function clear(el) { if (el) while (el.firstChild) el.removeChild(el.firstChild); }
+
+  function fitCanvas(c) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(240, Math.floor(c.clientWidth || 600));
+    const h = Math.max(100, Math.floor(c.clientHeight || 220));
+    if (c.width !== Math.floor(w * dpr) || c.height !== Math.floor(h * dpr)) {
+      c.width = Math.floor(w * dpr); c.height = Math.floor(h * dpr);
+    }
+    const ctx = c.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: w, h: h };
+  }
+
+  function compute() {
+    const cfg = M.makeConfig(state);
+    const trace = M.simulateTrace(cfg);
+    const st = M.steady(cfg);
+    const err = M.maxAnalyticError(cfg, trace);
+    const meas = M.measureTau(cfg, trace, st);
+    const eng = M.energyLedger(cfg, trace);
+    const sq = cfg.mode === "square" ? M.squareChecks(cfg, trace, st) : null;
+    result = { cfg: cfg, trace: trace, st: st, err: err, meas: meas, eng: eng, sq: sq };
+  }
+
+  function syncControls() {
+    const mode = state.mode;
+    $("inVs").value = state.Vs;
+    $("inR").value = state.R;
+    $("inC").value = state.C;
+    $("inV0").value = state.V0;
+    $("inPeriod").value = state.period;
+    $("inDuty").value = state.duty;
+    $("inRa").value = state.Ra;
+    $("inRb").value = state.Rb;
+    $("outVs").textContent = fmt(state.Vs, 1);
+    $("outR").textContent = fmt(state.R, 0);
+    $("outC").textContent = fmt(state.C, 0);
+    $("outV0").textContent = fmt(state.V0, 1);
+    $("outPeriod").textContent = fmt(state.period, 1);
+    $("outDuty").textContent = fmt(state.duty, 2);
+    $("outRa").textContent = fmt(state.Ra, 0);
+    $("outRb").textContent = fmt(state.Rb, 0);
+    const show = {
+      rowVs: true, rowC: true, rowV0: true,
+      rowR: mode !== "thevenin",
+      rowPeriod: mode === "square", rowDuty: mode === "square",
+      rowRa: mode === "thevenin", rowRb: mode === "thevenin"
+    };
+    Object.keys(show).forEach(function (id) {
+      $(id).className = show[id] ? "" : "hidden";
+    });
+    const chips = $("modeChips").getElementsByTagName("button");
+    for (let k = 0; k < chips.length; k++) {
+      chips[k].className = chips[k].getAttribute("data-mode") === mode ? "chip on" : "chip";
+    }
+  }
+
+  function renderPresets() {
+    const box = $("presets");
+    clear(box);
+    PRESETS[state.mode].forEach(function (pr) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "chip"; b.textContent = pr.name;
+      b.addEventListener("click", function () {
+        Object.assign(state, pr.p);
+        animT = null;
+        syncControls(); render();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function renderPanels() {
+    const r = result, cfg = r.cfg, st = r.st, err = r.err, meas = r.meas, eng = r.eng;
+    const tauMs = cfg.tauEff * 1000;
+    const okAnalytic = err.rel < 1e-5;
+    const okEnergy = eng.relResid < 1e-5;
+    const okTau = cfg.mode === "square" || (isFinite(meas.halfTau) &&
+      Math.abs(meas.halfTau / cfg.tauEff - 1) < 5e-3);
+
+    setBadge($("agreeBadge"), okAnalytic && okEnergy ? "解析 / 积分 / 能量全吻合" : "有偏差", okAnalytic && okEnergy ? "ok" : "warn");
+    setText($("tauVal"), fmt(tauMs, 3));
+    setText($("tauUnit"), cfg.mode === "thevenin" ? " ms · 戴维南 τ = Rₜₕ·C" : " ms · 时间常数 τ = R·C");
+    setText($("tauSub"), cfg.mode === "thevenin"
+      ? "Vₜₕ = " + fmt(cfg.Vth, 3) + " V，Rₜₕ = Rₐ∥R_b = " + fmt(cfg.Rth, 1) + " Ω；全节点方程与化简解逐点比对。"
+      : cfg.mode === "square"
+        ? "稳态上/下限 " + fmt(st.Vhi, 3) + " / " + fmt(st.Vlo, 3) + " V，峰峰纹波 " + fmt(st.ripple, 3) + " V。"
+        : "V(t) = " + fmt(cfg.Vth, 2) + " + (" + fmt(cfg.V0, 2) + " − " + fmt(cfg.Vth, 2) + ")·e^(−t/τ)，终态储能 " + fmtEnergy(0.5 * cfg.C * 1e-6 * st.Vinf * st.Vinf) + "。");
+
+    const main = $("mainStats"); clear(main);
+    addStat(main, "终态 / 上限电压", fmt(st.Vinf, 4) + " V");
+    addStat(main, "τ（元件标称）", fmtTime(cfg.tauEff));
+    addStat(main, "半衰期 t½", cfg.mode === "square" ? "—" : fmtTime(meas.halfTime));
+    addStat(main, "解析 vs RK4 最大偏差", fmt(err.max, 3) + " V");
+
+    setText($("formulaText"), cfg.mode === "thevenin"
+      ? "全节点方程：C·dV/dt = (V_s − V)/Rₐ − V/R_b\n戴维南化简：Vₜₕ = V_s·R_b/(Rₐ+R_b)，Rₜₕ = Rₐ∥R_b，τ = Rₜₕ·C\n能量核对：W_源 = E_Rₐ + E_R_b + ΔE_C"
+      : cfg.mode === "square"
+        ? "高电平：V ← V_s + (V − V_s)·e^(−D·P/τ)；低电平：V ← V·e^(−(1−D)·P/τ)\n稳态纹波 ΔV = V_s(1−e^(−DP/τ))(1−e^(−(1−D)P/τ))/(1−e^(−P/τ))\n稳态平均：⟨V⟩ = ⟨V_s⟩ = D·V_s（每周期净电荷守恒）"
+        : "V(t) = V_s + (V₀ − V_s)·e^(−t/RC)\n初斜率测 τ：τ = |V_th − V₀| / |dV/dt|₀（本模式 V_th = V_s）\n闭式能量：E_R = ½C[(V_s−V₀)² − (V_s−V(T))²]，W = V_s·C·(V(T)−V₀)");
+
+    const ro = $("readouts"); clear(ro);
+    addRow(ro, "解析解 / RK4 最大偏差", fmt(err.max, 3) + " V（相对 " + fmt(err.rel, 2) + "）", okAnalytic ? "hl" : "warn");
+    addRow(ro, "τ 元件标称", fmtTime(cfg.tauEff));
+    addRow(ro, "τ 初斜率实测（五点前向差分）", fmt(meas.slopeTau * 1000, 3) + " ms（相对 " + fmt(Math.abs(meas.slopeTau / cfg.tauEff - 1), 2) + "）", "hl");
+    if (cfg.mode !== "square") {
+      addRow(ro, "τ 半衰实测 t½/ln2", fmt(meas.halfTau * 1000, 3) + " ms（相对 " + fmt(Math.abs(meas.halfTau / cfg.tauEff - 1), 2) + "）", okTau ? "hl" : "warn");
+      addRow(ro, "半衰时刻 t½ / 理论 τ·ln2", fmtTime(meas.halfTime) + " / " + fmtTime(cfg.tauEff * M.LN2));
+    } else {
+      const q = r.sq;
+      addRow(ro, "稳态均值 ⟨V⟩ / 理论 D·V_s", fmt(q.avgV, 4) + " / " + fmt(q.avgVs, 4) + " V", Math.abs(q.avgV - q.avgVs) < 0.02 ? "hl" : "warn");
+      addRow(ro, "峰峰纹波 实测 / 闭式", fmt(q.rippleMeas, 4) + " / " + fmt(q.rippleTheory, 4) + " V", "hl");
+      addRow(ro, "末两周期净电荷漂移", fmt(q.chargeDrift * 1e6, 3) + " µC");
+    }
+    addRow(ro, "电源做功 W（数值积分）", fmtEnergy(eng.W));
+    if (cfg.mode === "thevenin") {
+      addRow(ro, "电阻耗散 E_Rₐ + E_R_b", fmtEnergy(eng.ERa) + " + " + fmtEnergy(eng.ERb) + " = " + fmtEnergy(eng.ER));
+    } else {
+      addRow(ro, "电阻耗散 E_R（∫i²R dt）", fmtEnergy(eng.ER));
+    }
+    addRow(ro, "电容储能变化 ΔE_C = ½C(V_T²−V₀²)", fmtEnergy(eng.dEC));
+    addRow(ro, "账目残差 W − E_R − ΔE_C", fmtEnergy(eng.resid) + "（相对 " + fmt(eng.relResid, 2) + "）", okEnergy ? "hl" : "warn");
+    if (eng.Wclosed !== undefined) {
+      addRow(ro, "闭式核对 W / E_R", fmtEnergy(eng.Wclosed) + " / " + fmtEnergy(eng.ERclosed), "hl");
+    }
+
+    const vs = $("validStats"); clear(vs);
+    addStat(vs, "采样点数", String(r.trace.t.length));
+    addStat(vs, "积分分段数", String(M.breakpoints(cfg).length - 1));
+    addStat(vs, "能量相对残差", fmt(eng.relResid, 2));
+    addStat(vs, "τ 相对误差（初斜率）", fmt(Math.abs(meas.slopeTau / cfg.tauEff - 1), 2));
+    setBadge($("validBadge"), okAnalytic && okEnergy ? "恒等式闭合" : "数值误差偏大", okAnalytic && okEnergy ? "ok" : "warn");
+    setText($("validText"), cfg.mode === "thevenin"
+      ? "Rₜₕ = RₐR_b/(Rₐ+R_b) = " + fmt(cfg.Rth, 2) + " Ω；Vₜₕ = " + fmt(cfg.Vth, 4) + " V。节点方程与戴维南指数解共用同一个 τ，但能量分三条支路独立积分。"
+      : cfg.mode === "square"
+        ? "每半周期源为常数，RK4 在跳变点分段积分；稳态平均电压等于源平均值 D·V_s，说明一周净电荷 ⟨i⟩·P = C·ΔV = 0。"
+        : "初始斜率给出 τ 而不看指数解；半衰点 t½ = τ·ln2 再测一次。能量账目 W = ∫V_s·i dt 与 E_R + ΔE_C 逐项相等。");
+
+    setBadge($("scopeBadge"), okAnalytic ? "偏差 " + fmt(err.max, 3) + " V" : "偏差偏大", okAnalytic ? "ok" : "warn");
+    setText($("scopeHint"), cfg.mode === "square"
+      ? "橙色虚线是方波激励，橙点是稳态上/下限与峰峰纹波；青点（RK4）贴合白线（逐半周期解析递推）。"
+      : "橙点标出半衰点与 τ 点：曲线在此分别走到总变化的 50% 与 63.21%；青点直接由节点方程 RK4 得出。");
+    setBadge($("energyBadge"), okEnergy ? "残差 " + fmt(eng.relResid, 2) : "残差偏大", okEnergy ? "ok" : "warn");
+    setText($("energyHint"), "蓝绿色 = 电阻耗散（∫i²R dt），紫色 = 电容储能增量（½CΔV²），两者之和应等于电源做功 W；末行给出相对残差。");
+    setBadge($("circuitBadge"), animT === null ? "终态" : "扫描 " + fmt(animT * 1000, 1) + " ms", "ok");
+    setText($("circuitHint"), cfg.mode === "thevenin"
+      ? "电流粒子速度 ∝ 上臂电流；电容电压与电荷条对应扫描时刻的 V_C。分压支路 R_b 持续消耗电流，因此终压低于 V_s。"
+      : "电流粒子速度 ∝ i = (V_s − V_C)/R，随电容充电逐渐变慢；电容极板上的电荷条表示 V_C / V_s。");
+  }
+
+  function drawArrow(ctx, x1, y1, x2, y2, color, width) {
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width || 2;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    const a = Math.atan2(y2 - y1, x2 - x1), s = 7;
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - s * Math.cos(a - 0.45), y2 - s * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - s * Math.cos(a + 0.45), y2 - s * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+
+  function zigzag(ctx, x1, y1, x2, y2, amp, turns) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+    const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    for (let k = 1; k < turns * 2; k++) {
+      const f = k / (turns * 2);
+      const s = (k % 2 ? 1 : -1) * amp;
+      ctx.lineTo(x1 + dx * f + nx * s, y1 + dy * f + ny * s);
+    }
+    ctx.lineTo(x2, y2); ctx.stroke();
+  }
+
+  function drawCircuit() {
+    const g = fitCanvas($("circuit")), ctx = g.ctx, w = g.w, h = g.h;
+    ctx.clearRect(0, 0, w, h);
+    const r = result, cfg = r.cfg, tr = r.trace;
+    const tCur = animT === null ? cfg.span : animT;
+    let idx = 0;
+    while (idx < tr.t.length - 2 && tr.t[idx + 1] < tCur) idx++;
+    const vc = tr.v[idx], vsNow = tr.vs[idx], iNow = tr.iC[idx];
+    const wire = "#4a6076", ink = "#e8eef5", cyan = "#4dd6e6", orange = "#ffb45c";
+
+    const left = w * 0.16, right = w * 0.84, top = h * 0.27, bot = h * 0.76;
+    const midY = (top + bot) / 2;
+    ctx.font = "12px system-ui,sans-serif";
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+
+    // 电源支路（左）
+    ctx.strokeStyle = wire; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, midY - 22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left, midY + 22); ctx.lineTo(left, bot); ctx.stroke();
+    ctx.strokeStyle = vsNow > 0.5 ? orange : "#3d4c5c"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(left - 20, midY - 14); ctx.lineTo(left + 20, midY - 14); ctx.stroke();
+    ctx.strokeStyle = "#6b8299"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(left - 11, midY + 14); ctx.lineTo(left + 11, midY + 14); ctx.stroke();
+    ctx.fillStyle = ink; ctx.textAlign = "center";
+    ctx.fillText("V_s = " + fmt(vsNow, 2) + " V", left, midY - 32);
+
+    // 上臂电阻（或戴维南 Ra）
+    ctx.strokeStyle = wire; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left + w * 0.14, top); ctx.stroke();
+    ctx.strokeStyle = cyan; ctx.lineWidth = 2.2;
+    zigzag(ctx, left + w * 0.14, top, left + w * 0.34, top, 9, 5);
+    ctx.strokeStyle = wire;
+    ctx.beginPath(); ctx.moveTo(left + w * 0.34, top); ctx.lineTo(right, top); ctx.stroke();
+    ctx.fillStyle = cyan; ctx.fillText(cfg.mode === "thevenin" ? "Rₐ " + fmt(cfg.Ra, 0) + "Ω" : "R " + fmt(cfg.R, 0) + "Ω",
+      left + w * 0.24, top - 18);
+
+    // 电容支路（右）
+    const capY = midY + 10, gap = 12;
+    ctx.strokeStyle = wire; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(right, top); ctx.lineTo(right, capY - gap); ctx.stroke();
+    ctx.strokeStyle = vc > 0.05 ? cyan : wire; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.moveTo(right - 24, capY - gap); ctx.lineTo(right + 24, capY - gap); ctx.stroke();
+    ctx.strokeStyle = "#6b8299"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(right - 24, capY + gap); ctx.lineTo(right + 24, capY + gap); ctx.stroke();
+    ctx.strokeStyle = wire; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(right, capY + gap); ctx.lineTo(right, bot); ctx.stroke();
+    ctx.fillStyle = ink; ctx.fillText("C = " + fmt(cfg.C, 0) + " µF", right + 46, capY + 4);
+    ctx.fillStyle = cyan; ctx.fillText("V_C = " + fmt(vc, 3) + " V", right, capY - 34);
+
+    // 电荷条
+    const barW = 52, barH = 8, barX = right - barW / 2, barY = capY - gap - 15;
+    ctx.fillStyle = "#1d2936"; ctx.fillRect(barX, barY, barW, barH);
+    const frac = Math.max(0, Math.min(1, vc / Math.max(cfg.Vs, 1e-9)));
+    ctx.fillStyle = cyan; ctx.fillRect(barX, barY, barW * frac, barH);
+
+    // 下臂（分压源模式有 Rb，其余为导线）
+    ctx.strokeStyle = wire; ctx.lineWidth = 2.5;
+    if (cfg.mode === "thevenin") {
+      ctx.beginPath(); ctx.moveTo(left, bot); ctx.lineTo(w * 0.42, bot); ctx.stroke();
+      ctx.strokeStyle = "#a98cff"; ctx.lineWidth = 2.2;
+      zigzag(ctx, w * 0.42, bot, w * 0.62, bot, 9, 5);
+      ctx.strokeStyle = wire;
+      ctx.beginPath(); ctx.moveTo(w * 0.62, bot); ctx.lineTo(right, bot); ctx.stroke();
+      ctx.fillStyle = "#a98cff"; ctx.fillText("R_b " + fmt(cfg.Rb, 0) + "Ω", w * 0.52, bot + 24);
+    } else {
+      ctx.beginPath(); ctx.moveTo(left, bot); ctx.lineTo(right, bot); ctx.stroke();
+    }
+
+    // 电流粒子：沿 上边→右边→下边→左边 的回路移动
+    const mag = Math.min(1, Math.abs(iNow) * cfg.R / Math.max(cfg.Vs, 1));
+    const speed = 0.015 + 0.22 * mag;
+    const phase = (tCur * 6 + (animT === null ? 0 : 0)) % 1;
+    const segs = [
+      [left, top, right, top], [right, top, right, bot],
+      [right, bot, left, bot], [left, bot, left, top]
+    ];
+    const lens = segs.map(function (s) { return Math.hypot(s[2] - s[0], s[3] - s[1]); });
+    const total = lens[0] + lens[1] + lens[2] + lens[3];
+    const dir = iNow >= 0 ? 1 : -1;
+    for (let p = 0; p < 10; p++) {
+      let d = (((p / 10 + tCur * speed * 3) % 1) + 1) % 1 * total;
+      if (dir < 0) d = total - d;
+      for (let s = 0; s < 4; s++) {
+        if (d <= lens[s] || s === 3) {
+          const f = Math.max(0, Math.min(1, d / lens[s]));
+          const x = segs[s][0] + (segs[s][2] - segs[s][0]) * f;
+          const y = segs[s][1] + (segs[s][3] - segs[s][1]) * f;
+          ctx.fillStyle = mag > 0.01 ? "#7bd88f" : "#34495e";
+          ctx.beginPath(); ctx.arc(x, y, 3.2, 0, Math.PI * 2); ctx.fill();
+          break;
+        }
+        d -= lens[s];
+      }
+    }
+    const sign = iNow >= 0 ? "→ 充电方向" : "← 放电方向";
+    ctx.fillStyle = "#8fa2b5"; ctx.textAlign = "left";
+    ctx.fillText("i_C = " + fmt(iNow * 1000, 3) + " mA  " + (Math.abs(iNow) < 1e-6 ? "（无电流）" : sign), 18, h - 12);
+  }
+
+  function drawScope() {
+    const g = fitCanvas($("scope")), ctx = g.ctx, w = g.w, h = g.h;
+    ctx.clearRect(0, 0, w, h);
+    const r = result, cfg = r.cfg, tr = r.trace, st = r.st;
+    const padL = 48, padR = 16, padT = 16, padB = 28;
+    const pw = w - padL - padR, ph = h - padT - padB;
+    const yMax = Math.max(cfg.Vs, cfg.V0, st.Vhi) * 1.12 + 0.1;
+    const X = function (t) { return padL + (t / cfg.span) * pw; };
+    const Y = function (V) { return padT + ph - (V / yMax) * ph; };
+
+    ctx.strokeStyle = "#1d2936"; ctx.lineWidth = 1;
+    ctx.font = "11px system-ui,sans-serif"; ctx.fillStyle = "#8fa2b5"; ctx.textAlign = "right";
+    for (let k = 0; k <= 4; k++) {
+      const vv = yMax * k / 4, y = Y(vv);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillText(fmt(vv, 1), padL - 7, y + 4);
+    }
+    ctx.textAlign = "center";
+    for (let k = 0; k <= 6; k++) {
+      const tt = cfg.span * k / 6, x = X(tt);
+      ctx.strokeStyle = "#16202b";
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
+      ctx.fillStyle = "#8fa2b5"; ctx.fillText(fmtTime(tt), x, h - 9);
+    }
+
+    // 激励方波
+    ctx.strokeStyle = "rgba(255,180,92,.62)"; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    for (let k = 0; k < tr.t.length; k++) {
+      const x = X(tr.t[k]), y = Y(tr.vs[k]);
+      if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // 解析曲线
+    ctx.strokeStyle = "#f0f5fb"; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let k = 0; k < tr.t.length; k++) {
+      const x = X(tr.t[k]), y = Y(M.analyticAt(cfg, tr.t[k]));
+      if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // RK4 采样点（最多画 240 个，保证清晰）
+    const stride = Math.max(1, Math.floor(tr.t.length / 240));
+    ctx.fillStyle = "#4dd6e6";
+    for (let k = 0; k < tr.t.length; k += stride) {
+      ctx.beginPath(); ctx.arc(X(tr.t[k]), Y(tr.v[k]), 2.1, 0, Math.PI * 2); ctx.fill();
+    }
+
+    if (cfg.mode !== "square") {
+      const marks = [
+        { t: r.meas.halfTime, label: "t½" },
+        { t: cfg.tauEff, label: "τ" }
+      ];
+      marks.forEach(function (m) {
+        if (!isFinite(m.t) || m.t > cfg.span) return;
+        const x = X(m.t), v = M.analyticAt(cfg, m.t), y = Y(v);
+        ctx.strokeStyle = "rgba(255,180,92,.5)"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = "#ffb45c"; ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.textAlign = "left"; ctx.fillText(m.label, x + 6, padT + 13);
+      });
+    } else {
+      [st.Vhi, st.Vlo].forEach(function (v) {
+        const y = Y(v);
+        ctx.strokeStyle = "rgba(123,216,143,.45)"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke(); ctx.setLineDash([]);
+      });
+      ctx.fillStyle = "#7bd88f"; ctx.textAlign = "right";
+      ctx.fillText("ΔV = " + fmt(st.ripple, 3) + " V", w - padR - 4, Y((st.Vhi + st.Vlo) / 2) - 6);
+    }
+
+    if (animT !== null) {
+      const x = X(animT);
+      ctx.strokeStyle = "rgba(77,214,230,.9)"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
+    }
+  }
+
+  function drawEnergy() {
+    const g = fitCanvas($("energy")), ctx = g.ctx, w = g.w, h = g.h;
+    ctx.clearRect(0, 0, w, h);
+    const e = result.eng;
+    const padL = 18, padR = 18, barY = 42, barH = 34, barW = w - padL - padR;
+    const denom = Math.max(Math.abs(e.W), Math.abs(e.ER + e.dEC), 1e-18);
+    const fR = Math.max(0, Math.min(1, e.ER / denom));
+    const fC = Math.max(0, Math.min(1 - fR, e.dEC / denom));
+    ctx.fillStyle = "#0c121a"; ctx.fillRect(padL, barY, barW, barH);
+    ctx.fillStyle = "#4dd6e6"; ctx.fillRect(padL, barY, barW * fR, barH);
+    ctx.fillStyle = "#a98cff"; ctx.fillRect(padL + barW * fR, barY, barW * fC, barH);
+    ctx.strokeStyle = "#2b3a4b"; ctx.lineWidth = 1; ctx.strokeRect(padL, barY, barW, barH);
+    ctx.font = "12px system-ui,sans-serif"; ctx.fillStyle = "#8fa2b5"; ctx.textAlign = "left";
+    ctx.fillText("电源做功 W = " + fmtEnergy(e.W), padL, 24);
+    ctx.fillStyle = "#4dd6e6";
+    ctx.fillText("电阻耗散 " + fmtEnergy(e.ER) + "（" + fmt(100 * e.ER / denom, 1) + "%）", padL, barY + barH + 22);
+    ctx.textAlign = "right"; ctx.fillStyle = "#a98cff";
+    ctx.fillText("储能变化 " + fmtEnergy(e.dEC) + "（" + fmt(100 * e.dEC / denom, 1) + "%）", w - padR, barY + barH + 22);
+    ctx.fillStyle = "#7bd88f"; ctx.textAlign = "right";
+    ctx.fillText("残差 " + fmtEnergy(e.resid), w - padR, 24);
+  }
+
+  function render() {
+    compute();
+    renderPanels();
+    drawCircuit(); drawScope(); drawEnergy();
+  }
+
+  function stopAnim() { animT = null; }
+
+  function tick(ts) {
+    if (animT === null) return;
+    if (animLast) animT += (ts - animLast) / 1000;
+    animLast = ts;
+    if (animT > result.cfg.span) { stopAnim(); render(); return; }
+    setBadge($("circuitBadge"), "扫描 " + fmt(animT * 1000, 1) + " ms", "ok");
+    drawCircuit(); drawScope();
+    window.requestAnimationFrame(tick);
+  }
+
+  function bind() {
+    const chips = $("modeChips").getElementsByTagName("button");
+    for (let k = 0; k < chips.length; k++) {
+      chips[k].addEventListener("click", function () {
+        state.mode = this.getAttribute("data-mode");
+        if (state.mode === "thevenin") { state.Ra = state.R; state.Rb = state.R; }
+        animT = null; syncControls(); renderPresets(); render();
+      });
+    }
+    const map = [
+      ["inVs", "Vs", "outVs", 1], ["inR", "R", "outR", 0],
+      ["inC", "C", "outC", 0], ["inV0", "V0", "outV0", 1],
+      ["inPeriod", "period", "outPeriod", 1], ["inDuty", "duty", "outDuty", 2],
+      ["inRa", "Ra", "outRa", 0], ["inRb", "Rb", "outRb", 0]
+    ];
+    map.forEach(function (m) {
+      $(m[0]).addEventListener("input", function () {
+        state[m[1]] = parseFloat(this.value);
+        $(m[2]).textContent = fmt(state[m[1]], m[3]);
+        animT = null; render();
+      });
+    });
+    $("btnPlay").addEventListener("click", function () {
+      if (animT === null || animT >= result.cfg.span) animT = 0;
+      animLast = 0;
+      window.requestAnimationFrame(tick);
+    });
+    $("btnStop").addEventListener("click", function () { stopAnim(); render(); });
+    $("btnReset").addEventListener("click", function () {
+      state = Object.assign({}, DEFAULTS);
+      stopAnim(); syncControls(); renderPresets(); render();
+    });
+    window.addEventListener("resize", function () {
+      drawCircuit(); drawScope(); drawEnergy();
+    });
+  }
+
+  syncControls();
+  renderPresets();
+  bind();
+  render();
+})();
+</script>
+</body>
+</html>
